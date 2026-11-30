@@ -125,7 +125,5 @@ public class AgentPathsTests
     /// before. Building the path rather than writing it is what lets one assertion hold on both.
     /// </remarks>
     private static string Rooted(params string[] segments) =>
-        Path.GetFullPath(Path.Combine(
-            OperatingSystem.IsWindows() ? @"C:\" : "/",
-            Path.Combine(segments)));
+        Path.GetFullPath(Path.Combine([OperatingSystem.IsWindows() ? @"C:\" : "/", .. segments]));
 }

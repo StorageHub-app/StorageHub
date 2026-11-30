@@ -350,7 +350,7 @@
             <Button DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Margin="{StaticResource GapAboveMd}"
                     IsVisible="{Binding HasAttention}" Command="{Binding AttentionCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXs}">
-                <LucideIcon Kind="TriangleAlert" Size="{StaticResource IconSizeSm}" Classes="warning"/>
+                <LucideIcon Kind="TriangleExclamationPoint" Size="{StaticResource IconSizeSm}" Classes="warning"/>
                 <TextBlock Classes="warning" Text="{Binding AttentionLabel}"/>
               </StackPanel>
             </Button>

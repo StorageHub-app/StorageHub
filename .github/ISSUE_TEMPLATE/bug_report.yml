@@ -81,7 +81,7 @@ body:
     attributes:
       label: Environment
       description: Include Windows edition/build, .NET SDK, provider type, and whether the agent was running. Do not identify private hosts or accounts.
-      placeholder: "Windows 11 24H2; .NET SDK 10.0.x; SFTP; agent running"
+      placeholder: "Windows 11 24H2; .NET SDK 11.0.x; SFTP; agent running"
     validations:
       required: true
 

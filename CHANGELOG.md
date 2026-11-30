@@ -18,6 +18,18 @@ chosen is written down in [Versioning and merges](docs/versioning.md).
 
 ## Unreleased
 
+## 2.4.0 — 2026-11-30
+
+**File selection.** Start in empty space in the file list and drag a box over the files you
+want to select. Files highlight as they enter the box, and releasing the mouse applies the
+final selection. The selection count and Delete confirmation count each file once.
+
+**S3 folder trees.** Opening a folder skips its own marker object, which could appear as a
+second copy of the folder beneath itself. A real child folder with the same name still appears.
+
+**Runtime and dependencies.** The Windows and Linux installers now bundle .NET 11. StorageHub
+uses CodeLogic 5.0.37, CodeLogic.Storage 5.0.124, and Avalonia 12.2.0.
+
 ## 2.3.0 — 2026-11-06
 
 Choose an external editor for each file type, edit remote files up to 100 MiB, and select several

@@ -57,7 +57,7 @@ Write-Host 'Building the agent host.'
 dotnet build $project --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "The agent host did not build (exit $LASTEXITCODE)." }
 
-$exe = Join-Path $repository 'src/StorageHub.Agent.Host/bin/Debug/net10.0/StorageHub.Agent.Host.exe'
+$exe = Join-Path $repository 'src/StorageHub.Agent.Host/bin/Debug/net11.0/StorageHub.Agent.Host.exe'
 if (-not (Test-Path $exe)) { throw "The agent host was not found at $exe." }
 
 if ($DataRoot) {

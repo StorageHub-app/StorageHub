@@ -6,25 +6,26 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Avalonia" Version="12.1.2" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.2" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.2" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageVersion Include="Avalonia" Version="12.2.0" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.0" />
     <!-- Lucide, MIT: ~1500 stroked 24x24 glyphs with round caps, the same authoring model the
          hand-drawn UiIconFactory set used, at twenty times the coverage. -->
-    <PackageVersion Include="Lucide.Avalonia" Version="0.2.23" />
-    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.2" />
-    <PackageVersion Include="CodeLogic" Version="4.8.20" />
-    <PackageVersion Include="CodeLogic.Storage" Version="4.8.95" />
+    <PackageVersion Include="Lucide.Avalonia" Version="0.2.33" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.0" />
+    <PackageVersion Include="CodeLogic" Version="5.0.37" />
+    <PackageVersion Include="CodeLogic.Storage" Version="5.0.124" />
     <PackageVersion Include="Cronos" Version="0.13.0" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="9.0.18" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.7.0" />
-    <PackageVersion Include="SSH.NET" Version="2026.0.0" />
-    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="10.0.12" />
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.1.2" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
+    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
+    <!-- Avalonia.Headless.XUnit 12.2.0 uses the xUnit 3.2 test discovery API. -->
+    <PackageVersion Include="xunit.v3.mtp-off" Version="3.2.2" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
   </ItemGroup>
 </Project>

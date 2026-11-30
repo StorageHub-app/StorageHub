@@ -624,16 +624,9 @@ public sealed class RemoteBrowserController : IAsyncDisposable
         {
             for (var page = 0; page < MaximumPages && folders.Count < maximum; page++)
             {
-                var listed = await (_scanClient ?? _client).ListStorageAsync(
-                    new StorageListPageRequest(
-                        StorageIpcContract.CurrentVersion,
-                        connection.ConnectionId,
-                        path,
-                        DefaultPageSize,
-                        continuation,
-                        IncludeVersions: false,
-                        Recursive: false),
-                    cancellationToken).ConfigureAwait(false);
+                var listed = await ListPageAsync(
+                    connection, path, continuation, DefaultPageSize, cancellationToken, _scanClient)
+                    .ConfigureAwait(false);
                 if (listed.Failure is not null) return folders.Count == 0 ? null : folders;
 
                 foreach (var entry in listed.Entries)
@@ -659,21 +652,36 @@ public sealed class RemoteBrowserController : IAsyncDisposable
         }
     }
 
-    private Task<StorageListPageResponse> ListPageAsync(
+    private async Task<StorageListPageResponse> ListPageAsync(
         ConnectionSummary connection,
         string path,
         string? continuationToken,
         int pageSize,
-        CancellationToken cancellationToken) => _client.ListStorageAsync(
-        new StorageListPageRequest(
-            StorageIpcContract.CurrentVersion,
-            connection.ConnectionId,
-            path,
-            pageSize,
-            continuationToken,
-            IncludeVersions: false,
-            Recursive: false),
-        cancellationToken);
+        CancellationToken cancellationToken,
+        IRemoteStorageAgentClient? client = null)
+    {
+        var response = await (client ?? _client).ListStorageAsync(
+            new StorageListPageRequest(
+                StorageIpcContract.CurrentVersion,
+                connection.ConnectionId,
+                path,
+                pageSize,
+                continuationToken,
+                IncludeVersions: false,
+                Recursive: false),
+            cancellationToken).ConfigureAwait(false);
+
+        if (response.Failure is not null || connection.Provider != StorageConnectionProvider.S3)
+            return response;
+
+        // S3 may return the marker object for the folder being listed as a directory entry.
+        // Match the full path so a real child such as v1/v1 is still shown under v1.
+        return response with
+        {
+            Entries = [.. response.Entries.Where(entry =>
+                !entry.IsContainer || !string.Equals(entry.RelativePath, response.RelativePath, StringComparison.Ordinal))]
+        };
+    }
 
     /// <summary>
     /// Commits a navigation to a container that exists but returned no listing, presenting it as

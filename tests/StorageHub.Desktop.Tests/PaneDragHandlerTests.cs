@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using StorageHub.Contracts.Ipc;
 using StorageHub.Desktop.Views;
 using Xunit;
 
@@ -16,6 +17,56 @@ namespace StorageHub.Desktop.Tests;
 public class PaneDragHandlerTests
 {
     private static readonly string[] Names = ["a.txt", "b.txt", "c.txt"];
+
+    [AvaloniaFact]
+    public async Task BoxSelectionHighlightsEachFileAsItEntersAndLeavesTheBox()
+    {
+        var connection = WorkspaceFakes.Summary("Maps", StorageConnectionProvider.Sftp);
+        var agent = new WorkspaceFakes.FakeBrowsingAgent([connection]);
+        const string folder = "cstrike/maps";
+        agent.Listings[(connection.ConnectionId, folder)] = new([
+            WorkspaceFakes.Entry("gg_aim_shotty_townhouse.bsp", 30000000, parent: folder),
+            WorkspaceFakes.Entry("gg_aim_shotty_townhouse.nav", 50000, parent: folder),
+            WorkspaceFakes.Entry("other.bsp", 30000, parent: folder),
+        ]);
+        await using var pane = new BrowserPaneModel(agent);
+        await pane.LoadConnectionsAsync(TestContext.Current.CancellationToken);
+        await pane.OpenConnectionAsync(connection.ConnectionId, TestContext.Current.CancellationToken);
+        var window = new Window { Content = new BrowserPaneView { DataContext = pane }, Width = 1300, Height = 650 };
+        window.Show();
+        await pane.NavigateAsync(folder, TestContext.Current.CancellationToken);
+        pane.Filter = "aim_shotty_townhouse";
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var table = window.GetVisualDescendants().OfType<TableView>().Single();
+        var rows = table.GetRealizedContainers().OfType<TableViewRow>().ToArray();
+        Assert.Equal(3, rows.Length);
+        var upper = rows[1].TranslatePoint(new Point(400, 14), window)!.Value;
+        var lower = rows[2].TranslatePoint(new Point(400, 14), window)!.Value;
+        var blank = lower + new Vector(-250, 210);
+        window.MouseDown(blank, MouseButton.Left);
+        window.MouseMove(lower, RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(rows[1].IsSelected);
+        Assert.True(rows[2].IsSelected);
+        window.MouseMove(upper, RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(rows[0].IsSelected);
+        Assert.True(rows[1].IsSelected);
+        Assert.True(rows[2].IsSelected);
+        Assert.Equal(2, pane.SelectedRows.Count);
+        window.MouseMove(lower, RawInputModifiers.LeftMouseButton);
+        Assert.False(rows[1].IsSelected);
+        Assert.True(rows[2].IsSelected);
+
+        // The mouse-up can carry a new position even when no move was delivered there.
+        window.MouseUp(upper, MouseButton.Left);
+        Assert.True(rows[1].IsSelected);
+        Assert.True(rows[2].IsSelected);
+        Assert.Equal(2, pane.SelectedRows.Count);
+        window.Close();
+    }
 
     /// <summary>
     /// Several selected rows, pressed on one of them and dragged, go together.
