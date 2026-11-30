@@ -245,7 +245,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource SpaceLg}">
                   <LucideIcon Grid.Column="0" Kind="ShieldCheck" Size="{StaticResource IconSizeLg}"
                               IsVisible="{Binding EncryptedByDefault}" Classes="success"/>
-                  <LucideIcon Grid.Column="0" Kind="TriangleAlert" Size="{StaticResource IconSizeLg}"
+                  <LucideIcon Grid.Column="0" Kind="TriangleExclamationPoint" Size="{StaticResource IconSizeLg}"
                               IsVisible="{Binding !EncryptedByDefault}" Classes="warning"/>
                   <TextBlock Grid.Column="1" Text="{Binding TrustNotice}" TextWrapping="Wrap"
                              VerticalAlignment="Center"/>

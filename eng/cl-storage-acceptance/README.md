@@ -16,9 +16,9 @@ $env:CL_STORAGE_FEED = New-Item -ItemType Directory -Force "$env:TEMP\clfeed-emp
 dotnet run --project eng/cl-storage-acceptance
 
 # Or a locally packed build:
-dotnet pack <CodeLogic.Libs>/CL.Storage/CL.Storage.csproj -c Release -p:Version=4.8.96-local.1 -o $env:TEMP\clfeed
+dotnet pack <CodeLogic.Libs>/CL.Storage/CL.Storage.csproj -c Release -p:Version=5.0.125-local.1 -o $env:TEMP\clfeed
 $env:CL_STORAGE_FEED = "$env:TEMP\clfeed"
-dotnet run --project eng/cl-storage-acceptance -p:StorageVersion=4.8.96-local.1
+dotnet run --project eng/cl-storage-acceptance -p:StorageVersion=5.0.125-local.1
 ```
 
 It is not part of `StorageHub.slnx` and is not run by CI.

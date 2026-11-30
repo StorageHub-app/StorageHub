@@ -206,7 +206,7 @@ public class DialogWindowTests
         [
             (DialogSeverity.Information, LucideIconKind.Info),
             (DialogSeverity.Question, LucideIconKind.CircleQuestionMark),
-            (DialogSeverity.Warning, LucideIconKind.TriangleAlert),
+            (DialogSeverity.Warning, LucideIconKind.TriangleExclamationPoint),
             (DialogSeverity.Error, LucideIconKind.CircleX)
         ];
 

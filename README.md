@@ -13,7 +13,7 @@ about to change before anything is touched. Every credential lives in an
 encrypted vault, and no server is trusted until you have checked its fingerprint
 yourself.
 
-Open source, and built with C# and .NET 10. The desktop is
+Open source, and built with C# and .NET 11. The desktop is
 [Avalonia](https://avaloniaui.net/), so Windows and Linux run the same shell
 from the same source. It sits on the CodeLogic application lifecycle and
 adapts the all-in-one `CL.Storage` (`CodeLogic.Storage`) provider library behind
@@ -235,7 +235,7 @@ integration test. Existing in `CL.Storage` is not enough.
 ### Prerequisites
 
 - Windows with PowerShell, or Linux
-- [.NET SDK 10.0.401](global.json), or a later 10.0 patch accepted by `global.json`
+- [.NET SDK 11.0.100](global.json), or a later patch accepted by `global.json`
 - Git
 - Visual Studio C++ build tools with the Desktop development workload —
   **only** on Windows, and only to build the Explorer drop broker that the

@@ -1,4 +1,10 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using StorageHub.Desktop.Localization;
 using StorageHub.Desktop.Shell;
 using StorageHub.Desktop.Views;
@@ -18,6 +24,54 @@ namespace StorageHub.Desktop.Tests;
 /// </remarks>
 public class PaneFileOperationTests
 {
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.Control)]
+    [InlineData(RawInputModifiers.Shift)]
+    [InlineData(RawInputModifiers.None)]
+    public async Task MouseMultiSelectionReachesDeleteReview(RawInputModifiers modifier)
+    {
+        await using var fixture = await OpenedAsync();
+        var (pane, agent, dialogs) = fixture;
+        var window = new Window { Content = new BrowserPaneView { DataContext = pane }, Width = 1000, Height = 650 };
+        window.Show();
+        window.UpdateLayout();
+        var table = window.GetVisualDescendants().OfType<TableView>().Single();
+        var rows = table.GetRealizedContainers().OfType<TableViewRow>().ToArray();
+        var first = rows[0].TranslatePoint(new Point(20, 4), window)!.Value;
+        var second = rows[1].TranslatePoint(new Point(20, 4), window)!.Value;
+        if (modifier == RawInputModifiers.None)
+        {
+            var blank = second + new Vector(0, 80);
+            window.MouseDown(blank, MouseButton.Left);
+            window.MouseMove(first, RawInputModifiers.LeftMouseButton);
+            var box = ((BrowserPaneView)window.Content!).FindControl<Border>("PART_SelectionBox")!;
+            Assert.True(box.IsVisible);
+            window.MouseUp(first, MouseButton.Left);
+            Assert.False(box.IsVisible);
+        }
+        else
+        {
+            window.MouseDown(first, MouseButton.Left);
+            window.MouseUp(first, MouseButton.Left);
+            window.MouseDown(second, MouseButton.Left, modifier);
+            window.MouseUp(second, MouseButton.Left, modifier);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(pane.IsActive);
+        Assert.Equal(pane.Rows.Where(row => !row.IsParentNavigation), pane.SelectedRows);
+        pane.Filter = "re";
+        Dispatcher.UIThread.RunJobs();
+        pane.SelectedRows.Add(pane.SelectedRows[1] with { });
+        Assert.Equal(pane.Rows.Where(row => !row.IsParentNavigation), pane.SelectedRows);
+        dialogs.Choice = DialogChoice.Yes;
+        await pane.DeleteAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(Ui.Dialogs.ReviewDeleteCaption, dialogs.LastRequest!.Title);
+        Assert.Equal(Ui.Format(Ui.Dialogs.DeleteItemsPromptFormat, 2), dialogs.LastRequest.Message);
+        Assert.Equal(["render.exr", "reports"], agent.Deletes.Order(StringComparer.Ordinal));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task MakingAFolderAsksForANameAndThenReloads()
     {

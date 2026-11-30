@@ -115,7 +115,12 @@ public partial class BrowserPaneView : UserControl
             };
         }
         // The name is the column somebody reads, so it keeps room for one before the others do.
-        if (Table is { } table) TableColumnRules.SetFlexibleMinimum(table, DesignTokens.Get<double>("PaneNameColumnMinWidth"));
+        if (Table is { } table)
+        {
+            TableColumnRules.SetFlexibleMinimum(table, DesignTokens.Get<double>("PaneNameColumnMinWidth"));
+            if (this.FindControl<Border>("PART_SelectionBox") is { } box)
+                _ = new PaneBoxSelection(table, box);
+        }
         PaneDragHandler.Attach(this, () => Model);
         if (this.FindControl<Border>("PART_Header") is { } header)
         {

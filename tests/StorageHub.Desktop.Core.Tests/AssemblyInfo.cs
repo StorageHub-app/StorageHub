@@ -4,5 +4,5 @@
 //
 // The version of this in the WinForms suite adds that the tests each spin up an STA thread anyway.
 // Nothing here does: no test in this assembly constructs a Control, which is what lets the whole
-// project target net10.0 and run on Linux.
+// project target net11.0 and run on Linux.
 [assembly: CollectionBehavior(DisableTestParallelization = true)]

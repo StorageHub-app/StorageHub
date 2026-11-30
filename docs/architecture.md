@@ -71,7 +71,7 @@ remain outside that contract.
 | `StorageHub.ShellExtension.Native` | The native Explorer drop broker (Windows only) that lets a remote connection's files be dragged out to Explorer |
 | `StorageHub.Diagnostics` | Allow-list policy for safe diagnostic artifacts |
 
-Every managed project targets `net10.0`. Code that only works on one system says
+Every managed project targets `net11.0`. Code that only works on one system says
 so with `SupportedOSPlatform` and is reached through a platform seam, so the
 same assemblies ship in the Windows and Linux packages.
 

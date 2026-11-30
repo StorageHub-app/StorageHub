@@ -10,9 +10,9 @@ release.
 
 **Ground rules**
 
-- CodeLogic.Storage is frozen at 4.8.95. It moves bytes; StorageHub keeps its own transfer queue, sync
-  engine and SQLite state. A gap in the library is worked around in `src/StorageHub.Storage.CodeLogic`,
-  not fixed upstream.
+- CodeLogic.Storage is pinned in `Directory.Packages.props`. It moves bytes, while StorageHub keeps
+  its own transfer queue, sync engine and SQLite state. StorageHub's provider adaptations live in
+  `src/StorageHub.Storage.CodeLogic`.
 - `eng/cl-storage-acceptance` is run whenever the library version changes.
 - Every commit: `dotnet test StorageHub.slnx` on Windows with the lab up (`eng/testlab`), then the Linux
   run in WSL. Changed windows are photographed (`STORAGEHUB_SHOT_DIR`).

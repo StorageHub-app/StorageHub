@@ -358,7 +358,7 @@
               ToolTip.Tip="{Binding RetryHint}"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}">
-          <LucideIcon Kind="TriangleAlert" Size="{StaticResource IconSizeSm}" Classes="warning"
+          <LucideIcon Kind="TriangleExclamationPoint" Size="{StaticResource IconSizeSm}" Classes="warning"
                       IsVisible="{Binding StatusIsWarning}"/>
           <TextBlock Text="{Binding Status}" TextWrapping="Wrap"/>
         </StackPanel>
@@ -370,7 +370,7 @@
               IsVisible="{Binding ShowsReviewTrust}" Command="{Binding ReviewTrustCommand}"
               AutomationProperties.Name="{Binding ReviewTrustLabel}">
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXs}">
-          <LucideIcon Kind="ShieldAlert" Size="{StaticResource IconSizeSm}" Classes="warning"/>
+          <LucideIcon Kind="ShieldExclamationPoint" Size="{StaticResource IconSizeSm}" Classes="warning"/>
           <TextBlock Classes="warning" Text="{Binding ReviewTrustLabel}"/>
         </StackPanel>
       </Button>
@@ -509,6 +509,12 @@
                 <TableViewColumn Binding="{Binding Status}" Width="{StaticResource PaneStatusColumnWidth}"/>
               </TableView.Columns>
             </TableView>
+
+            <Canvas IsHitTestVisible="False">
+              <Border x:Name="PART_SelectionBox" IsVisible="False" Opacity="0.65"
+                      Background="{DynamicResource SelectionBrush}"
+                      BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1"/>
+            </Canvas>
 
             <!-- The empty folder, said in the middle of the list rather than left blank. The
                  list underneath still takes a drop, so dragging into an empty folder works. -->

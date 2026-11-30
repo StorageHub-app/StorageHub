@@ -317,7 +317,23 @@ internal sealed partial class BrowserPaneModel : INotifyPropertyChanged, IAsyncD
     /// transfer acts on all of these; <see cref="Selected"/> is only which one the keyboard is on
     /// and which one Open would enter.
     /// </remarks>
-    public ObservableCollection<BrowserListItem> SelectedRows { get; } = [];
+    public ObservableCollection<BrowserListItem> SelectedRows { get; } = new SelectionCollection();
+
+    private sealed class SelectionCollection : ObservableCollection<BrowserListItem>
+    {
+        // The table and pane commands both update this collection. Selecting a row twice
+        // must leave a single entry, just as it leaves a single highlight in the table.
+        protected override void InsertItem(int index, BrowserListItem item)
+        {
+            if (!Contains(item)) base.InsertItem(index, item);
+        }
+
+        protected override void SetItem(int index, BrowserListItem item)
+        {
+            var existing = IndexOf(item);
+            if (existing < 0 || existing == index) base.SetItem(index, item);
+        }
+    }
 
     /// <summary>The path as the address bar shows it: always rooted, never empty.</summary>
     public string Path

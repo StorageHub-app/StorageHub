@@ -54,7 +54,7 @@ internal sealed record RowIcon(LucideIconKind Kind, MetricTone Tone)
     internal static RowIcon Connection { get; } = new(LucideIconKind.Network, MetricTone.Primary);
 
     /// <summary>A missing workspace, or a transfer that needs attention.</summary>
-    internal static RowIcon Warning { get; } = new(LucideIconKind.TriangleAlert, MetricTone.Warning);
+    internal static RowIcon Warning { get; } = new(LucideIconKind.TriangleExclamationPoint, MetricTone.Warning);
 
     /// <summary>"Nothing needs attention".</summary>
     internal static RowIcon Ok { get; } = new(LucideIconKind.CircleCheck, MetricTone.Success);
@@ -282,7 +282,7 @@ internal sealed class OverviewModel : INotifyPropertyChanged
             _status.AgentIsHealthy ? MetricTone.Success : MetricTone.Primary),
         new(_active, Ui.Overview.MetricActiveTransfers, LucideIconKind.Play, MetricTone.Success),
         new(_queued, Ui.Overview.MetricQueued, LucideIconKind.ListOrdered, MetricTone.Primary),
-        new(_attentionCount, Ui.Overview.MetricNeedsAttention, LucideIconKind.TriangleAlert, MetricTone.Warning),
+        new(_attentionCount, Ui.Overview.MetricNeedsAttention, LucideIconKind.TriangleExclamationPoint, MetricTone.Warning),
     ];
 
     public IReadOnlyList<WorkspaceRow> Workspaces { get; private set; }

@@ -35,7 +35,7 @@
 
     <Grid Margin="{StaticResource DialogContentPadding}" VerticalAlignment="Top"
           ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource SpaceLg}">
-      <LucideIcon Grid.Column="0" Kind="TriangleAlert" Size="{StaticResource DialogIconSize}"
+      <LucideIcon Grid.Column="0" Kind="TriangleExclamationPoint" Size="{StaticResource DialogIconSize}"
                   Classes="warning" VerticalAlignment="Top"/>
       <SelectableTextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap"
                            VerticalAlignment="Center"/>

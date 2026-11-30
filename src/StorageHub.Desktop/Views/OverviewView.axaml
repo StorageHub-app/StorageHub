@@ -184,7 +184,7 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal"
                         Spacing="{StaticResource SpaceMd}" Margin="{StaticResource PaddingMd}">
-              <LucideIcon Kind="TriangleAlert" Size="{StaticResource IconSizeLg}" Classes="warning"
+              <LucideIcon Kind="TriangleExclamationPoint" Size="{StaticResource IconSizeLg}" Classes="warning"
                           VerticalAlignment="Center"/>
               <StackPanel>
                 <TextBlock Classes="title" Text="{Binding AttentionTitle}"/>

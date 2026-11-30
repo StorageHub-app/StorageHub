@@ -110,6 +110,38 @@ public sealed class RemoteStorageBrowserTests
     }
 
     [Fact]
+    public async Task S3FolderListingsOmitTheirOwnMarkerAndKeepSameNamedChildren()
+    {
+        var connection = CreateConnection("Bucket");
+        var client = CreateSelectableClient(connection, (request, _) => Task.FromResult(request.RelativePath switch
+        {
+            "" => Response(request, [Item("v1", "v1", isContainer: true)], null),
+            "v1" when request.ContinuationToken is null => Response(request,
+                [Item("v1", "v1", isContainer: true), Item("smoke", "v1/smoke", isContainer: true)], "next"),
+            "v1" => Response(request,
+                [Item("v1", "v1", isContainer: true), Item("v1", "v1/v1", isContainer: true)], null),
+            "v1/v1" => Response(request, [Item("v1", "v1/v1", isContainer: true)], null),
+            _ => throw new InvalidOperationException($"Unexpected folder: {request.RelativePath}")
+        }));
+        await using var controller = new RemoteBrowserController(client);
+        await controller.LoadConnectionsAsync();
+        var root = await controller.SelectConnectionAsync(connection.ConnectionId);
+        Assert.Equal("v1", Assert.Single(root.Snapshot!.Entries).RelativePath);
+
+        var first = await controller.NavigateAsync(RemoteBrowserNavigationKind.Navigate, "v1");
+        Assert.Equal("v1/smoke", Assert.Single(first.Snapshot!.Entries).RelativePath);
+        var next = await controller.LoadMoreAsync();
+        Assert.Equal("v1/v1", Assert.Single(next.Snapshot!.Entries).RelativePath);
+        Assert.Equal(2, next.Snapshot.IndexedEntryCount);
+
+        var scanned = await controller.ListFoldersAsync("v1", maximum: 10);
+        Assert.Equal(["v1/smoke", "v1/v1"], scanned!.Select(folder => folder.Target));
+        var nested = await controller.NavigateAsync(RemoteBrowserNavigationKind.Navigate, "v1/v1");
+        Assert.Equal("v1/v1", nested.Snapshot!.RelativePath);
+        Assert.Empty(nested.Snapshot.Entries);
+    }
+
+    [Fact]
     public async Task NewNavigationSupersedesOlderListingAndDoesNotCommitItsPath()
     {
         var connection = CreateConnection("Remote");

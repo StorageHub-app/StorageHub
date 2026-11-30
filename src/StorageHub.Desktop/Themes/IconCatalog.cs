@@ -41,7 +41,7 @@ internal static class IconCatalog
         [UiGlyph.Test] = LucideIconKind.FlaskConical,
         [UiGlyph.Terminal] = LucideIconKind.Terminal,
         [UiGlyph.Lock] = LucideIconKind.Lock,
-        [UiGlyph.Warning] = LucideIconKind.TriangleAlert,
+        [UiGlyph.Warning] = LucideIconKind.TriangleExclamationPoint,
         [UiGlyph.More] = LucideIconKind.Ellipsis,
         [UiGlyph.Home] = LucideIconKind.House,
         [UiGlyph.Settings] = LucideIconKind.Settings,
