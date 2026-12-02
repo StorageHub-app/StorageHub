@@ -641,7 +641,10 @@ public sealed class ShellTransferIpcCommandService(
                 await using var connection = opened.Value;
                 foreach (var file in files)
                 {
-                    var target = destination.Parent.Append(destination.Name.Length == 0 ? file.RelativePath : destination.CanonicalRelativePath + "/" + file.RelativePath);
+                    // The same address the commit writes to. Built from the destination's parent plus
+                    // its own full path, a drop onto any folder below the root looked for the file
+                    // under "a/b/a/b/name", found nothing, and so never saw a conflict.
+                    var target = destination.Append(file.RelativePath);
                     if (target.IsSuccess)
                     {
                         var existing = await connection.Session.GetEntryAsync(target.Value, cancellationToken).ConfigureAwait(false);

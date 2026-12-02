@@ -18,6 +18,14 @@ chosen is written down in [Versioning and merges](docs/versioning.md).
 
 ## Unreleased
 
+## 2.4.1 — 2026-12-02
+
+**Dropping files onto a server folder.** Files dragged in from Explorer onto a folder more than
+one level below the connection's root were never recognised as already being there. Nothing was
+asked, and the transfer was queued as a new file, which the server then refused and the queue
+showed as "Needs reconciliation". Files already there are now found, and are replaced, skipped or
+asked about as you choose. When Settings says Overwrite or Skip, the drop follows it.
+
 ## 2.4.0 — 2026-11-30
 
 **File selection.** Start in empty space in the file list and drag a box over the files you

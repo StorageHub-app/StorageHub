@@ -719,6 +719,16 @@ internal sealed class WorkspaceModel : INotifyPropertyChanged, IAsyncDisposable
             return go == DialogChoice.Ok ? ShellImportDisposition.ReplaceFiles : ShellImportDisposition.Cancel;
         }
 
+        // A choice made in Settings answers this too, where it says plainly replace or leave. The
+        // rest need each file's size or date, which this review does not carry, so they ask.
+        switch (ConflictDefault?.Invoke())
+        {
+            case TransferConflictChoice.Overwrite:
+                return ShellImportDisposition.ReplaceFiles;
+            case TransferConflictChoice.Skip:
+                return ShellImportDisposition.SkipConflictingFiles;
+        }
+
         var choice = await _dialogs.ConfirmAsync(
             new DialogRequest
             {

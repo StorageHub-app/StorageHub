@@ -78,6 +78,47 @@ public sealed class ShellTransferIpcCommandServiceTests : IDisposable
     }
 
     [WindowsOnlyFact]
+    public async Task Drop_onto_a_nested_folder_finds_the_file_already_there_and_replaces_it_when_told_to()
+    {
+        var dropped = Directory.CreateDirectory(Path.Combine(_root, "Dropped"));
+        await File.WriteAllTextAsync(Path.Combine(dropped.FullName, "gifts.cfg"), "new");
+
+        var profileId = ConnectionProfileId.New();
+        var session = new FakeSession(profileId, "destination-root");
+        session.ExistingFiles.Add("game/addons/sourcemod/gifts.cfg");
+        var store = new FakeStore();
+        var service = new ShellTransferIpcCommandService(store, new FakeConnector(session));
+
+        var plannedResponse = await service.HandleAsync(IpcEnvelope.Create(
+            ShellTransferIpcMessageTypes.PlanImportRequest,
+            Guid.NewGuid(),
+            1,
+            new ShellImportPlanRequest(
+                ShellTransferIpcContract.CurrentVersion,
+                [Path.Combine(dropped.FullName, "gifts.cfg")],
+                new TransferQueueAddress(profileId.Value, session.RootIdentity, "game/addons/sourcemod"))));
+        var planned = plannedResponse.Payload.Deserialize<ShellImportPlanResponse>();
+
+        // Looked for under "game/addons/game/addons/sourcemod/..." it was never found, so nothing
+        // was asked and the transfer was queued as a new file, which the server then refused.
+        Assert.NotNull(planned);
+        Assert.Contains(planned.Items, item => item.RelativePath == "gifts.cfg" && item.DestinationConflict);
+
+        await service.HandleAsync(IpcEnvelope.Create(
+            ShellTransferIpcMessageTypes.CommitImportRequest,
+            Guid.NewGuid(),
+            1,
+            new ShellImportCommitRequest(
+                ShellTransferIpcContract.CurrentVersion,
+                planned.ReviewToken!,
+                ShellImportDisposition.ReplaceFiles,
+                Unverified: true)));
+
+        Assert.Contains(store.Intents, intent =>
+            intent.Destination.CanonicalRelativePath == "game/addons/sourcemod/gifts.cfg" && intent.ReplaceExisting);
+    }
+
+    [WindowsOnlyFact]
     public async Task Remote_folder_export_materializes_files_and_nested_folders_for_explorer()
     {
         var profileId = ConnectionProfileId.New();
@@ -479,13 +520,16 @@ public sealed class ShellTransferIpcCommandServiceTests : IDisposable
     {
         private readonly HashSet<string> _directories = new(StringComparer.Ordinal);
         public List<string> CreatedDirectories { get; } = [];
+        public HashSet<string> ExistingFiles { get; } = new(StringComparer.Ordinal);
         public ConnectionProfileId ProfileId => profileId;
         public string RootIdentity => rootIdentity;
         public EffectiveStorageCapabilities Capabilities { get; } = new(
             [new(StorageFeature.CreateDirectory, FeatureSupport.Native())]);
         public ValueTask<StorageResult> CheckHealthAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(StorageResult.Success());
         public ValueTask<StorageResult<StorageEntry>> GetEntryAsync(StorageAddress address, CancellationToken cancellationToken = default) => ValueTask.FromResult(
-            _directories.Contains(address.CanonicalRelativePath)
+            ExistingFiles.Contains(address.CanonicalRelativePath)
+                ? StorageEntry.Create(address, StorageEntryKind.File)
+            : _directories.Contains(address.CanonicalRelativePath)
                 ? StorageEntry.Create(address, StorageEntryKind.Directory)
                 : StorageResult<StorageEntry>.Fail(new StorageFailure("storage.not_found", StorageFailureKind.NotFound, "Not found.")));
         public ValueTask<StorageResult<StorageEntry>> CreateDirectoryAsync(StorageAddress address, CancellationToken cancellationToken = default)
