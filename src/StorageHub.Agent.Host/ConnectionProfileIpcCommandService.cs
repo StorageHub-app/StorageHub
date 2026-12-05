@@ -1173,6 +1173,8 @@ internal static class ConnectionProfileIpcMapper
         ConnectionSftpPrivateKeyFormat.OpenSsh => SftpPrivateKeyFormat.OpenSsh,
         ConnectionSftpPrivateKeyFormat.Pem => SftpPrivateKeyFormat.Pem,
         ConnectionSftpPrivateKeyFormat.Pkcs8 => SftpPrivateKeyFormat.Pkcs8,
+        ConnectionSftpPrivateKeyFormat.Putty => SftpPrivateKeyFormat.Putty,
+        ConnectionSftpPrivateKeyFormat.SshCom => SftpPrivateKeyFormat.SshCom,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "The private-key format is invalid.")
     };
 
@@ -1181,6 +1183,8 @@ internal static class ConnectionProfileIpcMapper
         SftpPrivateKeyFormat.OpenSsh => ConnectionSftpPrivateKeyFormat.OpenSsh,
         SftpPrivateKeyFormat.Pem => ConnectionSftpPrivateKeyFormat.Pem,
         SftpPrivateKeyFormat.Pkcs8 => ConnectionSftpPrivateKeyFormat.Pkcs8,
+        SftpPrivateKeyFormat.Putty => ConnectionSftpPrivateKeyFormat.Putty,
+        SftpPrivateKeyFormat.SshCom => ConnectionSftpPrivateKeyFormat.SshCom,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "The private-key format is invalid.")
     };
 }

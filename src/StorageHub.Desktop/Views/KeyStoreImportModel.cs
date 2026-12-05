@@ -7,12 +7,6 @@ using StorageHub.Desktop.Shell;
 
 namespace StorageHub.Desktop.Views;
 
-/// <summary>One private-key envelope, in the picker.</summary>
-internal sealed record KeyFormatChoice(KeyStorePrivateKeyFormat Format, string Caption)
-{
-    public override string ToString() => Caption;
-}
-
 /// <summary>
 /// What to import: the file, what protects it, and what to call it.
 /// </summary>
@@ -35,13 +29,11 @@ internal sealed class KeyStoreImportModel : INotifyPropertyChanged
     private string _displayName = string.Empty;
     private string _suggestedName = string.Empty;
     private string _passphrase = string.Empty;
-    private KeyFormatChoice _format;
 
     internal KeyStoreImportModel(KeyStoreMaterialKind kind, IFilePickerService? files = null)
     {
         Kind = kind;
         _files = files;
-        _format = Formats[0];
 
         BrowseCommand = new RelayCommand(_ => _ = BrowseAsync(), _ => _files is not null);
         ImportCommand = new RelayCommand(_ => Finish(Draft()), _ => !HasProblem);
@@ -49,10 +41,6 @@ internal sealed class KeyStoreImportModel : INotifyPropertyChanged
     }
 
     public KeyStoreMaterialKind Kind { get; }
-
-    public static IReadOnlyList<KeyFormatChoice> Formats { get; } =
-        [.. Enum.GetValues<KeyStorePrivateKeyFormat>()
-            .Select(static format => new KeyFormatChoice(format, UiEnumNames.Describe(format)))];
 
     public string Title => Kind is KeyStoreMaterialKind.Pkcs12Certificate
         ? Ui.KeyStore.ImportCertificateTitle
@@ -65,14 +53,6 @@ internal sealed class KeyStoreImportModel : INotifyPropertyChanged
         {
             if (!Set(ref _filePath, value ?? string.Empty)) return;
             SuggestName();
-            if (ShowsFormat && KeyStoreRules.DetectKeyFormat(_filePath.Trim()) is { } detected)
-            {
-                // The header says which it is, so the choice below is set rather than left to be
-                // got wrong. It stays changeable for a file whose header is not what it seems.
-                _format = Formats.First(choice => choice.Format == detected);
-                Raise(nameof(Format));
-            }
-
             RaiseProblem();
         }
     }
@@ -96,19 +76,6 @@ internal sealed class KeyStoreImportModel : INotifyPropertyChanged
             RaiseProblem();
         }
     }
-
-    public KeyFormatChoice Format
-    {
-        get => _format;
-        set
-        {
-            if (value is null || !Set(ref _format, value)) return;
-            RaiseProblem();
-        }
-    }
-
-    /// <summary>Only an SSH key declares its envelope; a certificate has one shape.</summary>
-    public bool ShowsFormat => Kind is KeyStoreMaterialKind.SshPrivateKey;
 
     public string PassphraseLabel => Kind is KeyStoreMaterialKind.Pkcs12Certificate
         ? Ui.KeyStore.CertificatePassword
@@ -145,7 +112,7 @@ internal sealed class KeyStoreImportModel : INotifyPropertyChanged
         FilePath.Trim(),
         DisplayName,
         Passphrase,
-        ShowsFormat ? Format.Format : null);
+        KeyFormat: null);
 
     /// <summary>Opens the platform's picker, filtered to what this kind of material looks like.</summary>
     internal async Task BrowseAsync(CancellationToken cancellationToken = default)
@@ -163,10 +130,7 @@ internal sealed class KeyStoreImportModel : INotifyPropertyChanged
                         new FilePickerFilter(Ui.KeyStore.AllFiles, ["*"])
                     ]
                     :
-                    [
-                        new FilePickerFilter(Ui.KeyStore.PrivateKeyFiles, ["key", "pem"]),
-                        new FilePickerFilter(Ui.KeyStore.AllFiles, ["*"])
-                    ],
+                    FilePickerFilter.SshPrivateKeys,
                 SuggestedDirectory = Path.GetDirectoryName(FilePath)
             },
             cancellationToken).ConfigureAwait(true);
@@ -210,8 +174,6 @@ internal sealed class KeyStoreImportModel : INotifyPropertyChanged
     public static string BrowseLabel => Ui.KeyStore.Browse;
 
     public static string NameLabel => Ui.KeyStore.Name;
-
-    public static string FormatLabel => Ui.KeyStore.PrivateKeyFormatLabel;
 
     public static string ImportLabel => Ui.KeyStore.Import;
 

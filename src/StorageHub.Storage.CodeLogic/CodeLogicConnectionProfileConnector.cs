@@ -802,7 +802,7 @@ internal sealed class CodeLogicConnectionConfigurationBuilder
                 throw new InvalidPrivateKeyException();
         }
 
-        // Every supported envelope is PEM text, which the validator has just read as such.
+        // The SSH provider accepts the validated key as text.
         return (StrictUtf8.GetString(lease.Memory.Span), passphrase);
     }
 

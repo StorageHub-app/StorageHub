@@ -96,7 +96,9 @@ public enum KeyStorePrivateKeyFormat
 {
     OpenSsh = 1,
     Pem = 2,
-    Pkcs8 = 3
+    Pkcs8 = 3,
+    Putty = 4,
+    SshCom = 5
 }
 
 public sealed record KeyStoreEntryDocument(
@@ -182,9 +184,9 @@ public sealed record KeyStoreCreateRequest(
         ConnectionEndpointDocument.IsOpaqueSecretReference(MaterialReference) &&
         // A password-less PKCS#12 bundle is legitimate, and so is an SSH key without a passphrase.
         ConnectionEndpointDocument.IsOpaqueSecretReference(PassphraseReference) &&
-        // An SSH key must declare its envelope; a certificate must not.
+        // Older clients may supply the SSH envelope. New clients let the agent detect it.
         (Kind is KeyStoreMaterialKind.SshPrivateKey
-            ? KeyFormat is { } format && Enum.IsDefined(format)
+            ? KeyFormat is null || Enum.IsDefined(KeyFormat.Value)
             : KeyFormat is null);
 }
 

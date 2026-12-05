@@ -265,7 +265,7 @@ public sealed class KeyStoreIpcCommandService : IAgentIpcCommandHandler
                 : KeyMaterialInspector.InspectSshPrivateKey(
                     materialLease.Memory,
                     secret,
-                    MapFormat(request.KeyFormat!.Value));
+                    request.KeyFormat is { } declaredFormat ? MapFormat(declaredFormat) : null);
         }
         finally
         {
@@ -387,13 +387,19 @@ public sealed class KeyStoreIpcCommandService : IAgentIpcCommandHandler
     {
         KeyStorePrivateKeyFormat.OpenSsh => SftpPrivateKeyFormat.OpenSsh,
         KeyStorePrivateKeyFormat.Pem => SftpPrivateKeyFormat.Pem,
-        _ => SftpPrivateKeyFormat.Pkcs8
+        KeyStorePrivateKeyFormat.Putty => SftpPrivateKeyFormat.Putty,
+        KeyStorePrivateKeyFormat.SshCom => SftpPrivateKeyFormat.SshCom,
+        KeyStorePrivateKeyFormat.Pkcs8 => SftpPrivateKeyFormat.Pkcs8,
+        _ => throw new ArgumentOutOfRangeException(nameof(format))
     };
 
     private static KeyStorePrivateKeyFormat MapFormat(SftpPrivateKeyFormat format) => format switch
     {
         SftpPrivateKeyFormat.OpenSsh => KeyStorePrivateKeyFormat.OpenSsh,
         SftpPrivateKeyFormat.Pem => KeyStorePrivateKeyFormat.Pem,
-        _ => KeyStorePrivateKeyFormat.Pkcs8
+        SftpPrivateKeyFormat.Putty => KeyStorePrivateKeyFormat.Putty,
+        SftpPrivateKeyFormat.SshCom => KeyStorePrivateKeyFormat.SshCom,
+        SftpPrivateKeyFormat.Pkcs8 => KeyStorePrivateKeyFormat.Pkcs8,
+        _ => throw new ArgumentOutOfRangeException(nameof(format))
     };
 }

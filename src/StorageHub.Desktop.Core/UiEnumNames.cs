@@ -119,6 +119,8 @@ internal static class UiEnumNames
     {
         KeyStorePrivateKeyFormat.OpenSsh => Ui.KeyStore.OpenSSHOpensshKeyV1,
         KeyStorePrivateKeyFormat.Pem => Ui.KeyStore.LegacyPEM,
+        KeyStorePrivateKeyFormat.Putty => "PuTTY PPK",
+        KeyStorePrivateKeyFormat.SshCom => "SSH.com",
         KeyStorePrivateKeyFormat.Pkcs8 => Ui.KeyStore.PKCS8,
         _ => null
     };

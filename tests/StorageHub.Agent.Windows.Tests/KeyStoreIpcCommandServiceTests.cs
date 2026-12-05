@@ -157,11 +157,11 @@ public sealed class KeyStoreIpcCommandServiceTests : IDisposable
                 null,
                 [],
                 stored.Reference.Value,
-                PassphraseReference: null,
-                KeyFormat: KeyStorePrivateKeyFormat.Pkcs8));
+                PassphraseReference: null));
 
         Assert.Equal(KeyStoreWriteOutcome.Applied, response.Outcome);
-        Assert.Null(response.Entry!.PassphraseReference);
+        Assert.Equal(KeyStorePrivateKeyFormat.Pkcs8, response.Entry!.Summary.KeyFormat);
+        Assert.Null(response.Entry.PassphraseReference);
     }
 
     [WindowsOnlyFact]
@@ -229,7 +229,7 @@ public sealed class KeyStoreIpcCommandServiceTests : IDisposable
     }
 
     [WindowsOnlyFact]
-    public async Task An_ssh_entry_must_declare_its_envelope_and_a_certificate_must_not()
+    public async Task Certificate_material_cannot_be_declared_as_an_ssh_key()
     {
         var fixture = await CreateFixtureAsync();
         var references = await EnrollAsync(fixture, CreateCertificate(), Secret);

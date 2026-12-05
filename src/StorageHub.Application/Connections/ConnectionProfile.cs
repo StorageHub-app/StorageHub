@@ -85,7 +85,9 @@ public enum SftpPrivateKeyFormat
 {
     OpenSsh = 1,
     Pem = 2,
-    Pkcs8 = 3
+    Pkcs8 = 3,
+    Putty = 4,
+    SshCom = 5
 }
 
 public sealed record ConnectionDefaultPaths

@@ -8,8 +8,7 @@ using StorageHub.Contracts.Results;
 namespace StorageHub.Storage.CodeLogic.Tests;
 
 /// <summary>
-/// Material is generated in-process rather than committed, so the suite never carries a private key
-/// on disk and the tests stay hermetic.
+/// Exercises import with generated keys and encrypted PuTTYgen interoperability fixtures.
 /// </summary>
 public sealed class KeyMaterialInspectorTests
 {
@@ -155,6 +154,24 @@ public sealed class KeyMaterialInspectorTests
             (SftpPrivateKeyFormat)99);
 
         Assert.True(result.IsFailure);
+    }
+
+    [Theory]
+    [InlineData("ecdsa-2-encrypted.ppk", SftpPrivateKeyFormat.Putty)]
+    [InlineData("ed25519-3-encrypted.ppk", SftpPrivateKeyFormat.Putty)]
+    [InlineData("rsa-encrypted.sshcom", SftpPrivateKeyFormat.SshCom)]
+    public void DetectsAndOpensPuTTYgenExports(string fixture, SftpPrivateKeyFormat expected)
+    {
+        using var stream = typeof(KeyMaterialInspectorTests).Assembly.GetManifestResourceStream(
+            $"StorageHub.Storage.CodeLogic.Tests.Fixtures.SshKeys.{fixture}")!;
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        var key = buffer.ToArray();
+        var result = KeyMaterialInspector.InspectSshPrivateKey(key, "diagnostic");
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal(expected, Assert.IsType<SshPrivateKeySummary>(result.Value).Format);
+        Assert.True(KeyMaterialInspector.InspectSshPrivateKey(key, "incorrect").IsFailure);
+        Assert.True(KeyMaterialInspector.InspectSshPrivateKey(key, null).IsFailure);
     }
 
     private static byte[] CreateEncryptedPkcs8Key()
