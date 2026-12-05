@@ -176,10 +176,7 @@ public partial class SettingsWindow : Window
         {
             Title = Ui.Settings.SelectPrivateKeyTitle,
             Filters =
-            [
-                new Shell.FilePickerFilter(Ui.KeyStore.PrivateKeyFiles, ["key", "pem"]),
-                new Shell.FilePickerFilter(Ui.KeyStore.AllFiles, ["*"])
-            ]
+            Shell.FilePickerFilter.SshPrivateKeys
         }).ConfigureAwait(true);
         if (path is null)
         {

@@ -212,7 +212,6 @@ public class KeyStoreTests
         try
         {
             var model = new KeyStoreImportModel(KeyStoreMaterialKind.SshPrivateKey);
-            Assert.True(model.ShowsFormat);
             Assert.Equal(Ui.KeyStore.ChooseTheFileToImport, model.Problem);
             Assert.False(model.ImportCommand.CanExecute(null));
 
@@ -229,7 +228,7 @@ public class KeyStoreTests
 
             model.FilePath = file;
             var draft = model.Draft();
-            Assert.Equal(KeyStorePrivateKeyFormat.OpenSsh, draft.KeyFormat);
+            Assert.Null(draft.KeyFormat);
             Assert.Equal("my own name", draft.DisplayName);
         }
         finally
@@ -248,7 +247,6 @@ public class KeyStoreTests
         {
             var model = new KeyStoreImportModel(KeyStoreMaterialKind.Pkcs12Certificate) { FilePath = file };
 
-            Assert.False(model.ShowsFormat);
             Assert.False(model.HasProblem);
             Assert.Null(model.Draft().KeyFormat);
         }

@@ -2235,10 +2235,7 @@ internal sealed class ConnectionEditorModel : INotifyPropertyChanged
                             new FilePickerFilter(Ui.KeyStore.AllFiles, ["*"])
                         ]
                         :
-                        [
-                            new FilePickerFilter(Ui.KeyStore.PrivateKeyFiles, ["key", "pem"]),
-                            new FilePickerFilter(Ui.KeyStore.AllFiles, ["*"])
-                        ]
+                        FilePickerFilter.SshPrivateKeys
                 },
                 cancellationToken).ConfigureAwait(true);
             if (path is null) return null;

@@ -57,8 +57,7 @@ internal sealed record KeyStoreChangeResult(
 /// <see cref="KeyStoreRules.IsKeyWithoutPassphrase"/>.
 /// </param>
 /// <param name="KeyFormat">
-/// The envelope an SSH key uses. The agent validates the declared format against the material, so
-/// a wrong answer is refused rather than stored. A certificate declares none.
+/// An optional envelope for callers that know it. The agent detects the format when omitted.
 /// </param>
 internal sealed record KeyStoreImportDraft(
     KeyStoreMaterialKind Kind,
@@ -124,42 +123,7 @@ internal static class KeyStoreRules
             return Ui.KeyStore.TheSelectedFileIsEmptyOrLarger;
         }
 
-        if (draft.Kind is KeyStoreMaterialKind.SshPrivateKey && draft.KeyFormat is null)
-        {
-            return Ui.KeyStore.WhichEnvelopeDoesTheKeyUse;
-        }
-
         return DescribeBadName(draft.DisplayName);
-    }
-
-    /// <summary>
-    /// Which envelope a key file uses, read from its first line, or nothing when it is unreadable
-    /// or none of the three. Lets the import dialog answer for the person instead of asking, since
-    /// the header leaves no room for doubt.
-    /// </summary>
-    internal static KeyStorePrivateKeyFormat? DetectKeyFormat(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return null;
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var buffer = new byte[256];
-            var read = stream.Read(buffer, 0, buffer.Length);
-            var head = Encoding.ASCII.GetString(buffer, 0, read).TrimStart();
-            var line = head.Split('\n', 2)[0].Trim();
-            return line switch
-            {
-                "-----BEGIN OPENSSH PRIVATE KEY-----" => KeyStorePrivateKeyFormat.OpenSsh,
-                "-----BEGIN PRIVATE KEY-----" or "-----BEGIN ENCRYPTED PRIVATE KEY-----" => KeyStorePrivateKeyFormat.Pkcs8,
-                "-----BEGIN RSA PRIVATE KEY-----" or "-----BEGIN DSA PRIVATE KEY-----" or
-                    "-----BEGIN EC PRIVATE KEY-----" => KeyStorePrivateKeyFormat.Pem,
-                _ => null
-            };
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return null;
-        }
     }
 
     /// <summary>Why a name will not do, or nothing. The contract's own bounds.</summary>

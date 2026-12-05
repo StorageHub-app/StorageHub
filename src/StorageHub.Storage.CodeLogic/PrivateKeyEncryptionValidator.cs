@@ -37,7 +37,7 @@ internal static class PrivateKeyEncryptionValidator
     private static ReadOnlySpan<byte> OpenSshMagic => "openssh-key-v1\0"u8;
 
     /// <summary>
-    /// Reads which envelope a key uses from its first line, or null when it is none of the three.
+    /// Reads which envelope a key uses from its first line.
     /// </summary>
     /// <remarks>
     /// The header is unambiguous, so the envelope is a fact about the material and not a choice.
@@ -55,6 +55,16 @@ internal static class PrivateKeyEncryptionValidator
         var rest = key[start..];
         var end = rest.IndexOfAny((byte)'\r', (byte)'\n');
         var header = (end < 0 ? rest : rest[..end]).TrimEnd((byte)' ');
+        if (header.StartsWith("PuTTY-User-Key-File-2: "u8) || header.StartsWith("PuTTY-User-Key-File-3: "u8))
+        {
+            return SftpPrivateKeyFormat.Putty;
+        }
+
+        if (header.SequenceEqual("---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----"u8))
+        {
+            return SftpPrivateKeyFormat.SshCom;
+        }
+
         if (header.SequenceEqual("-----BEGIN OPENSSH PRIVATE KEY-----"u8))
         {
             return SftpPrivateKeyFormat.OpenSsh;
@@ -88,6 +98,8 @@ internal static class PrivateKeyEncryptionValidator
             SftpPrivateKeyFormat.OpenSsh => ValidateOpenSshEnvelope(key),
             SftpPrivateKeyFormat.Pem => ValidateLegacyPemEnvelope(key),
             SftpPrivateKeyFormat.Pkcs8 => ValidatePkcs8Envelope(key),
+            SftpPrivateKeyFormat.Putty => ValidatePuttyEnvelope(key),
+            SftpPrivateKeyFormat.SshCom => ValidateSshComEnvelope(key),
             _ => PrivateKeyValidationResult.Invalid
         };
 
@@ -99,6 +111,108 @@ internal static class PrivateKeyEncryptionValidator
                 PrivateKeyValidationResult.Invalid,
             _ => envelope
         };
+    }
+
+    private static PrivateKeyValidationResult ValidatePuttyEnvelope(ReadOnlySpan<byte> key)
+    {
+        var reader = new PemLineReader(key);
+        if (!reader.TryRead(out var header) || DetectFormat(header) != SftpPrivateKeyFormat.Putty ||
+            !reader.TryRead(out var cipher) || !reader.TryRead(out var comment) ||
+            !comment.StartsWith("Comment: "u8) || !ReadPuttyBlock(ref reader, "Public-Lines: "u8))
+        {
+            return PrivateKeyValidationResult.Invalid;
+        }
+
+        var version3 = header.StartsWith("PuTTY-User-Key-File-3: "u8);
+        var encrypted = cipher.SequenceEqual("Encryption: aes256-cbc"u8);
+        if (!encrypted && !cipher.SequenceEqual("Encryption: none"u8))
+        {
+            return PrivateKeyValidationResult.Invalid;
+        }
+
+        // Bound Argon2 before SSH.NET allocates memory or starts the derivation.
+        if (encrypted && version3 &&
+            (!reader.TryRead(out var kdf) || !kdf.StartsWith("Key-Derivation: Argon2"u8) ||
+             !ReadPuttyNumber(ref reader, "Argon2-Memory: "u8, 262144, out var memoryKiB) ||
+             !ReadPuttyNumber(ref reader, "Argon2-Passes: "u8, 256, out var passes) ||
+             (long)memoryKiB * passes > 8 * 1024 * 1024 ||
+             !ReadPuttyNumber(ref reader, "Argon2-Parallelism: "u8, 32, out _) ||
+             !ReadPuttyHex(ref reader, "Argon2-Salt: "u8, 2, 2048)))
+        {
+            return PrivateKeyValidationResult.Invalid;
+        }
+
+        if (!ReadPuttyBlock(ref reader, "Private-Lines: "u8) ||
+            !ReadPuttyHex(ref reader, "Private-MAC: "u8, version3 ? 64 : 40, version3 ? 64 : 40) ||
+            !OnlyBlankLinesRemain(ref reader))
+        {
+            return PrivateKeyValidationResult.Invalid;
+        }
+
+        return encrypted ? PrivateKeyValidationResult.Valid : PrivateKeyValidationResult.Unencrypted;
+    }
+
+    private static bool ReadPuttyNumber(ref PemLineReader reader, ReadOnlySpan<byte> prefix, int maximum, out int number)
+    {
+        number = 0;
+        return reader.TryRead(out var line) && line.StartsWith(prefix) &&
+            Utf8Parser.TryParse(line[prefix.Length..], out number, out var consumed) &&
+            consumed == line.Length - prefix.Length && number > 0 && number <= maximum;
+    }
+
+    private static bool ReadPuttyHex(ref PemLineReader reader, ReadOnlySpan<byte> prefix, int minimum, int maximum)
+    {
+        if (!reader.TryRead(out var line) || !line.StartsWith(prefix)) return false;
+        var hex = line[prefix.Length..];
+        if (hex.Length < minimum || hex.Length > maximum || hex.Length % 2 != 0) return false;
+        foreach (var character in hex)
+        {
+            if (!IsHexadecimal(character)) return false;
+        }
+
+        return true;
+    }
+
+    private static bool ReadPuttyBlock(ref PemLineReader reader, ReadOnlySpan<byte> label)
+    {
+        if (!ReadPuttyNumber(ref reader, label, reader.RemainingLength, out var count)) return false;
+        for (var index = 0; index < count; index++)
+        {
+            if (!reader.TryRead(out var line) || line.Length is 0 or > 64) return false;
+            foreach (var character in line)
+            {
+                if (!IsBase64(character)) return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static PrivateKeyValidationResult ValidateSshComEnvelope(ReadOnlySpan<byte> key)
+    {
+        var lines = new PemLineReader(key);
+        if (!lines.TryRead(out var header) || DetectFormat(header) != SftpPrivateKeyFormat.SshCom ||
+            !lines.TryRead(out var firstLine)) return PrivateKeyValidationResult.Invalid;
+
+        var body = firstLine.StartsWith("Comment: "u8) ? default : firstLine;
+        if (!TryDecodePemBody(ref lines, "---- END SSH2 ENCRYPTED PRIVATE KEY ----"u8, body,
+                out var decoded, out var length)) return PrivateKeyValidationResult.Invalid;
+
+        try
+        {
+            var binary = new SshBinaryReader(decoded.AsSpan(0, length));
+            if (!binary.TryReadUInt32(out var magic) || magic != 0x3f6ff9eb ||
+                !binary.TryReadUInt32(out var size) || size != length ||
+                !binary.TryReadString(out _) || !binary.TryReadString(out var cipher) ||
+                !binary.TryReadString(out _) || !binary.IsEmpty) return PrivateKeyValidationResult.Invalid;
+
+            if (cipher.SequenceEqual("none"u8)) return PrivateKeyValidationResult.Unencrypted;
+            return cipher.SequenceEqual("3des-cbc"u8) ? PrivateKeyValidationResult.Valid : PrivateKeyValidationResult.Invalid;
+        }
+        finally
+        {
+            ReturnSensitiveBuffer(decoded);
+        }
     }
 
     private static PrivateKeyValidationResult ValidateOpenSshEnvelope(ReadOnlySpan<byte> key)

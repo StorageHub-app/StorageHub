@@ -89,21 +89,22 @@ public static class KeyMaterialInspector
     public static StorageResult<KeyMaterialSummary> InspectSshPrivateKey(
         ReadOnlyMemory<byte> material,
         string? passphrase,
-        SftpPrivateKeyFormat format)
+        SftpPrivateKeyFormat? format = null)
     {
         if (material.IsEmpty || material.Length > MaximumMaterialBytes)
         {
             return Invalid("keystore.material.invalid", "The private key file is empty or too large.");
         }
 
-        if (!Enum.IsDefined(format))
+        format ??= PrivateKeyEncryptionValidator.DetectFormat(material.Span);
+        if (format is null || !Enum.IsDefined(format.Value))
         {
-            return Invalid("keystore.material.invalid", "The private key format is not recognized.");
+            return Invalid("keystore.material.invalid", "Choose an SSH private key in OpenSSH, PEM, PKCS#8, PuTTY v2/v3, or SSH.com format.");
         }
 
         // Reuse the existing envelope validator rather than reimplementing it: it is the same check
         // the SFTP connector applies, so a key the store accepts is a key that can actually connect.
-        var envelope = PrivateKeyEncryptionValidator.Validate(material.Span, passphrase, format);
+        var envelope = PrivateKeyEncryptionValidator.Validate(material.Span, passphrase, format.Value);
         if (envelope == PrivateKeyValidationResult.Unencrypted && !string.IsNullOrEmpty(passphrase))
         {
             return Invalid(
@@ -131,7 +132,7 @@ public static class KeyMaterialInspector
             }
 
             return StorageResult<KeyMaterialSummary>.Success(new SshPrivateKeySummary(
-                format,
+                format.Value,
                 algorithm.Name,
                 "SHA256:" + Convert.ToBase64String(SHA256.HashData(algorithm.Data)).TrimEnd('='),
                 comment: null));

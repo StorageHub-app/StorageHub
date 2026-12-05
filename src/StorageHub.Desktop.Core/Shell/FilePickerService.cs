@@ -1,3 +1,5 @@
+using StorageHub.Desktop.Localization;
+
 namespace StorageHub.Desktop.Shell;
 
 /// <summary>One entry in a picker's type filter.</summary>
@@ -7,7 +9,15 @@ namespace StorageHub.Desktop.Shell;
 /// strings -- <c>"Workspaces (*.shw)|*.shw"</c> -- which no other platform parses, and which a
 /// missing pipe turns into a dialog that silently shows nothing.
 /// </param>
-internal sealed record FilePickerFilter(string Name, IReadOnlyList<string> Extensions);
+internal sealed record FilePickerFilter(string Name, IReadOnlyList<string> Extensions)
+{
+    // OpenSSH keys commonly have no extension.
+    internal static IReadOnlyList<FilePickerFilter> SshPrivateKeys =>
+    [
+        new(Ui.KeyStore.AllFiles, ["*"]),
+        new(Ui.KeyStore.PrivateKeyFiles, ["ppk", "pem", "key", "p8", "sshcom"])
+    ];
+}
 
 /// <summary>What to ask for.</summary>
 internal sealed record FilePickerRequest
