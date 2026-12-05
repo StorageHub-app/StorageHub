@@ -18,6 +18,8 @@ chosen is written down in [Versioning and merges](docs/versioning.md).
 
 ## Unreleased
 
+## 2.5.0 — 2026-12-05
+
 **SSH key import.** StorageHub detects the private-key format from the file contents.
 PuTTY v2 and v3 keys and SSH.com RSA keys can now be imported directly alongside OpenSSH,
 PEM and PKCS#8 keys. The file picker also shows keys with no filename extension.
