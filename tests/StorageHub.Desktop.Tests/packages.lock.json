@@ -14,11 +14,11 @@
       },
       "Avalonia.Skia": {
         "type": "Direct",
-        "requested": "[12.2.0, )",
-        "resolved": "12.2.0",
-        "contentHash": "+8byGyZ+FT8gvdOLli/Si+NfbhhFNHj3oRhvnZjyXygPXlh3liRZ5VgDKm85kXZ6Njq0HbR9NNGQPRLt6sAcYg==",
+        "requested": "[12.2.1, )",
+        "resolved": "12.2.1",
+        "contentHash": "Nc7Ur/r4ILIT1/r4lRcV6kxDxBuv+sByM1Q1JK7buEZYk6C+9QaBPNjGXMvmX1ENgucfWU67F1ab/AYiE78JaA==",
         "dependencies": {
-          "Avalonia": "12.2.0",
+          "Avalonia": "12.2.1",
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
@@ -109,8 +109,8 @@
       },
       "Avalonia.Remote.Protocol": {
         "type": "Transitive",
-        "resolved": "12.2.0",
-        "contentHash": "YfJV4dxiz+vbCczf65MtfFB8UNgMDZ3yNXA0Kuw5jLVoj3LtDnz/xcJJUuCWe2LU2SNQm1lgaWPjA9eVv1T8Bg=="
+        "resolved": "12.2.1",
+        "contentHash": "WhPe2SUMWr04Pn8DSalcrPbU7dUDEckoTA5tzrylL9rzj0Dn+gpVyD5t5jUqpcwn1f4mRtwlHzx1S1sg9+gTjQ=="
       },
       "Avalonia.Win32": {
         "type": "Transitive",
@@ -333,15 +333,15 @@
         "type": "Project",
         "dependencies": {
           "Cronos": "[0.13.0, )",
-          "StorageHub.Application": "[2.3.0, )",
-          "StorageHub.Contracts": "[2.3.0, )",
-          "StorageHub.Domain": "[2.3.0, )",
-          "StorageHub.Infrastructure": "[2.3.0, )",
-          "StorageHub.Ipc": "[2.3.0, )",
-          "StorageHub.Security": "[2.3.0, )",
-          "StorageHub.Storage": "[2.3.0, )",
-          "StorageHub.Sync": "[2.3.0, )",
-          "StorageHub.Transfers": "[2.3.0, )",
+          "StorageHub.Application": "[2.5.1, )",
+          "StorageHub.Contracts": "[2.5.1, )",
+          "StorageHub.Domain": "[2.5.1, )",
+          "StorageHub.Infrastructure": "[2.5.1, )",
+          "StorageHub.Ipc": "[2.5.1, )",
+          "StorageHub.Security": "[2.5.1, )",
+          "StorageHub.Storage": "[2.5.1, )",
+          "StorageHub.Sync": "[2.5.1, )",
+          "StorageHub.Transfers": "[2.5.1, )",
           "System.ServiceProcess.ServiceController": "[11.0.0, )"
         }
       },
@@ -350,8 +350,8 @@
         "dependencies": {
           "CodeLogic": "[5.0.37, )",
           "Cronos": "[0.13.0, )",
-          "StorageHub.Domain": "[2.3.0, )",
-          "StorageHub.Security": "[2.3.0, )"
+          "StorageHub.Domain": "[2.5.1, )",
+          "StorageHub.Security": "[2.5.1, )"
         }
       },
       "storagehub.contracts": {
@@ -360,25 +360,25 @@
       "storagehub.desktop": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.2.0, )",
+          "Avalonia": "[12.2.1, )",
           "Avalonia.Desktop": "[12.2.0, )",
           "Avalonia.Fonts.Inter": "[12.2.0, )",
           "Avalonia.Themes.Fluent": "[12.2.0, )",
           "Lucide.Avalonia": "[0.2.33, )",
-          "StorageHub.Desktop.Core": "[2.3.0, )"
+          "StorageHub.Desktop.Core": "[2.5.1, )"
         }
       },
       "storagehub.desktop.core": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.2.0, )",
+          "Avalonia": "[12.2.1, )",
           "CodeLogic": "[5.0.37, )",
           "Microsoft.Data.Sqlite": "[11.0.0, )",
-          "StorageHub.Agent": "[2.3.0, )",
-          "StorageHub.Contracts": "[2.3.0, )",
-          "StorageHub.Diagnostics": "[2.3.0, )",
-          "StorageHub.Ipc": "[2.3.0, )",
-          "StorageHub.Security": "[2.3.0, )"
+          "StorageHub.Agent": "[2.5.1, )",
+          "StorageHub.Contracts": "[2.5.1, )",
+          "StorageHub.Diagnostics": "[2.5.1, )",
+          "StorageHub.Ipc": "[2.5.1, )",
+          "StorageHub.Security": "[2.5.1, )"
         }
       },
       "storagehub.diagnostics": {
@@ -387,20 +387,20 @@
       "storagehub.domain": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.3.0, )"
+          "StorageHub.Contracts": "[2.5.1, )"
         }
       },
       "storagehub.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Security": "[2.3.0, )"
+          "StorageHub.Security": "[2.5.1, )"
         }
       },
       "storagehub.ipc": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.3.0, )",
-          "StorageHub.Infrastructure": "[2.3.0, )"
+          "StorageHub.Contracts": "[2.5.1, )",
+          "StorageHub.Infrastructure": "[2.5.1, )"
         }
       },
       "storagehub.security": {
@@ -409,33 +409,33 @@
       "storagehub.storage": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.3.0, )",
-          "StorageHub.Domain": "[2.3.0, )"
+          "StorageHub.Contracts": "[2.5.1, )",
+          "StorageHub.Domain": "[2.5.1, )"
         }
       },
       "storagehub.sync": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Domain": "[2.3.0, )",
-          "StorageHub.Storage": "[2.3.0, )",
-          "StorageHub.Transfers": "[2.3.0, )"
+          "StorageHub.Domain": "[2.5.1, )",
+          "StorageHub.Storage": "[2.5.1, )",
+          "StorageHub.Transfers": "[2.5.1, )"
         }
       },
       "storagehub.transfers": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Domain": "[2.3.0, )",
-          "StorageHub.Storage": "[2.3.0, )"
+          "StorageHub.Domain": "[2.5.1, )",
+          "StorageHub.Storage": "[2.5.1, )"
         }
       },
       "Avalonia": {
         "type": "CentralTransitive",
-        "requested": "[12.2.0, )",
-        "resolved": "12.2.0",
-        "contentHash": "vNIbw+ZTxNovR+L3kDHKWWOXUHBK2sJ3Oi6h0nfbbTeDFVpV+LTepV4safQ2rGqp4gGMTD4TxxS81rr5NPlQhw==",
+        "requested": "[12.2.1, )",
+        "resolved": "12.2.1",
+        "contentHash": "3OeS94XuqNelXFQSQ4Sl/0P7QMdrTQtjINvoddPF8AEDCeNlN8M9Mu3q0KSPSc6xev51xv6g+HlrHfc3hp4ArA==",
         "dependencies": {
           "Avalonia.BuildServices": "12.0.0",
-          "Avalonia.Remote.Protocol": "12.2.0",
+          "Avalonia.Remote.Protocol": "12.2.1",
           "MicroCom.Runtime": "0.11.7"
         }
       },
