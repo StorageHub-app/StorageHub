@@ -10,9 +10,9 @@
       },
       "CodeLogic.Storage": {
         "type": "Direct",
-        "requested": "[5.0.124, )",
-        "resolved": "5.0.124",
-        "contentHash": "sE7zIVuRkb1LKSm/BecjqRCn0oyAQWfnc2ZosYrSHmewTYz9LZ+0q6iOIYiUX+1QsNTlOkaCBSuswrNWIruchA==",
+        "requested": "[5.0.132, )",
+        "resolved": "5.0.132",
+        "contentHash": "VDQNDsbwWReYK1EuN8W5KAegkIyYSwKhQTg8ls4iBfTEqNElECsyKVuu60v3BYAUvXWvwJAKsoCPGya0nA2WXQ==",
         "dependencies": {
           "AWSSDK.S3": "4.1.3",
           "Azure.Identity": "1.21.0",
@@ -249,8 +249,8 @@
         "dependencies": {
           "CodeLogic": "[5.0.37, )",
           "Cronos": "[0.13.0, )",
-          "StorageHub.Domain": "[2.3.0, )",
-          "StorageHub.Security": "[2.3.0, )"
+          "StorageHub.Domain": "[2.5.1, )",
+          "StorageHub.Security": "[2.5.1, )"
         }
       },
       "storagehub.contracts": {
@@ -259,7 +259,7 @@
       "storagehub.domain": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.3.0, )"
+          "StorageHub.Contracts": "[2.5.1, )"
         }
       },
       "storagehub.security": {
@@ -268,8 +268,8 @@
       "storagehub.storage": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.3.0, )",
-          "StorageHub.Domain": "[2.3.0, )"
+          "StorageHub.Contracts": "[2.5.1, )",
+          "StorageHub.Domain": "[2.5.1, )"
         }
       },
       "Cronos": {
