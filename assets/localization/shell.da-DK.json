@@ -38,6 +38,7 @@
   "statusEditedFileUploaded": "Den redigerede fil blev uploadet.",
   "statusConcurrencyRestartRequired": "Samtidighedsindstillingerne er gemt; genstart StorageHub for at anvende dem.",
   "statusConcurrencyPendingIdle": "Samtidighedsindstillingerne er gemt; agenten genstarter, når det aktive arbejde er sikkert i tomgang.",
+  "statusAgentSettingsAppliedLive": "Overførselsindstillingerne er anvendt. Igangværende overførsler fortsætter; nye følger de nye grænser.",
   "statusApplyingConcurrency": "Anvender samtidighedsindstillinger på baggrundsagenten…",
   "renameWorkspaceTitle": "Omdøb arbejdsområde",
   "renameWorkspaceAccept": "Omdøb",

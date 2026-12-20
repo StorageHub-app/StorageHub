@@ -113,6 +113,9 @@ internal sealed class ShellStrings : LocalizationModelBase
     public string StatusConcurrencyPendingIdle { get; set; } =
         "Concurrency settings saved; the Agent will restart when active work is safely idle.";
 
+    public string StatusAgentSettingsAppliedLive { get; set; } =
+        "Transfer settings applied. Running transfers continue; new ones follow the new limits.";
+
     public string StatusApplyingConcurrency { get; set; } =
         "Applying concurrency settings to the background Agent…";
 

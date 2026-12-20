@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "File yang diedit berhasil diunggah.",
   "statusConcurrencyRestartRequired": "Pengaturan konkurensi disimpan; mulai ulang StorageHub untuk menerapkannya.",
   "statusConcurrencyPendingIdle": "Pengaturan konkurensi disimpan; Agen akan dimulai ulang saat pekerjaan aktif aman untuk dihentikan.",
+  "statusAgentSettingsAppliedLive": "Pengaturan transfer diterapkan. Transfer yang berjalan tetap dilanjutkan; transfer baru mengikuti batas baru.",
   "statusApplyingConcurrency": "Menerapkan pengaturan konkurensi ke Agen latar belakang…",
   "renameWorkspaceTitle": "Ubah Nama Ruang Kerja",
   "renameWorkspaceAccept": "Ubah nama",

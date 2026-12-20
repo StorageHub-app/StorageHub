@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "Đã tải lên tệp đã chỉnh sửa thành công.",
   "statusConcurrencyRestartRequired": "Đã lưu cài đặt đồng thời; hãy khởi động lại StorageHub để áp dụng.",
   "statusConcurrencyPendingIdle": "Đã lưu cài đặt đồng thời; Tác nhân sẽ khởi động lại khi công việc đang chạy ở trạng thái nhàn rỗi an toàn.",
+  "statusAgentSettingsAppliedLive": "Đã áp dụng cài đặt truyền. Các lượt truyền đang chạy vẫn tiếp tục; lượt mới theo giới hạn mới.",
   "statusApplyingConcurrency": "Đang áp dụng cài đặt đồng thời cho Tác nhân nền…",
   "renameWorkspaceTitle": "Đổi tên không gian làm việc",
   "renameWorkspaceAccept": "Đổi tên",

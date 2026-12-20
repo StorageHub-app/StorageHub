@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "File modificato caricato correttamente.",
   "statusConcurrencyRestartRequired": "Impostazioni di parallelismo salvate; riavvia StorageHub per applicarle.",
   "statusConcurrencyPendingIdle": "Impostazioni di parallelismo salvate; l'agente verrà riavviato quando le attività in corso saranno in sicurezza inattive.",
+  "statusAgentSettingsAppliedLive": "Impostazioni di trasferimento applicate. I trasferimenti in corso continuano; i nuovi seguono i nuovi limiti.",
   "statusApplyingConcurrency": "Applicazione delle impostazioni di parallelismo all'agente in background…",
   "renameWorkspaceTitle": "Rinomina area di lavoro",
   "renameWorkspaceAccept": "Rinomina",

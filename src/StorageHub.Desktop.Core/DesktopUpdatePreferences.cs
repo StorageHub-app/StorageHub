@@ -255,7 +255,13 @@ internal sealed record DesktopUpdatePreferences(
     /// default; the review dialog's Preview changes button shows the list for one transfer.
     /// </summary>
     bool PreviewTransferChanges = false,
-    IReadOnlyDictionary<string, string>? FileTypeEditors = null)
+    IReadOnlyDictionary<string, string>? FileTypeEditors = null,
+    /// <summary>
+    /// A fixed number of transfers chosen in the queue toolbar, 1 to 64, or null for Auto, which
+    /// follows the concurrency above. Set, it is the total and the limit on each connection alike.
+    /// Machine-local, like the queue's own visibility, so it is not exported.
+    /// </summary>
+    int? TransferConcurrencyOverride = null)
 {
     /// <summary>The auto-refresh settings as a pane follows them, the interval within its bounds.</summary>
     internal FolderAutoRefreshSettings FolderAutoRefresh =>
@@ -268,21 +274,32 @@ internal sealed record DesktopUpdatePreferences(
     internal static long? ValidSpeedLimit(long? bytesPerSecond) =>
         bytesPerSecond is > 0 and <= MaximumSpeedLimitBytesPerSecond ? bytesPerSecond : null;
 
+    /// <summary>An override the agent can use, or null for none.</summary>
+    internal static int? ValidConcurrencyOverride(int? count) =>
+        count is >= 1 and <= AgentLiveSettingsLimits.MaximumConcurrencyOverride ? count : null;
+
+    /// <summary>
+    /// What of these preferences the agent runs by, as it takes them while running. It reads the
+    /// same values from the settings file as it starts.
+    /// </summary>
+    internal AgentLiveSettings ToAgentLiveSettings() => new(
+        AdaptiveConcurrency,
+        MinimumConcurrency,
+        MaximumTransferConcurrency,
+        PerConnectionConcurrency,
+        MaximumSyncConcurrency,
+        TransferConcurrencyOverride,
+        TotalUploadBytesPerSecond,
+        TotalDownloadBytesPerSecond);
+
     /// <summary>
     /// Whether going from these preferences to <paramref name="next"/> changes anything the agent
-    /// reads from the settings file. It reads them only when it starts, so such a change means a
-    /// restart; anything else the desktop applies by itself.
+    /// runs by, which the desktop then sends it; anything else the desktop applies by itself.
     /// </summary>
     internal bool ChangesWhatTheAgentReads(DesktopUpdatePreferences next)
     {
         ArgumentNullException.ThrowIfNull(next);
-        return AdaptiveConcurrency != next.AdaptiveConcurrency ||
-            MinimumConcurrency != next.MinimumConcurrency ||
-            MaximumTransferConcurrency != next.MaximumTransferConcurrency ||
-            PerConnectionConcurrency != next.PerConnectionConcurrency ||
-            MaximumSyncConcurrency != next.MaximumSyncConcurrency ||
-            TotalUploadBytesPerSecond != next.TotalUploadBytesPerSecond ||
-            TotalDownloadBytesPerSecond != next.TotalDownloadBytesPerSecond;
+        return ToAgentLiveSettings() != next.ToAgentLiveSettings();
     }
 
     /// <summary>Kept in step with the <c>ConnectionsPanelWidth</c> parameter default above.</summary>

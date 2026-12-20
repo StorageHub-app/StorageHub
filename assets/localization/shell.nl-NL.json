@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "Bewerkt bestand is geüpload.",
   "statusConcurrencyRestartRequired": "Instellingen voor gelijktijdigheid opgeslagen; start StorageHub opnieuw om ze toe te passen.",
   "statusConcurrencyPendingIdle": "Instellingen voor gelijktijdigheid opgeslagen; de agent wordt opnieuw gestart zodra actief werk veilig inactief is.",
+  "statusAgentSettingsAppliedLive": "Overdrachtsinstellingen toegepast. Lopende overdrachten gaan door; nieuwe volgen de nieuwe limieten.",
   "statusApplyingConcurrency": "Instellingen voor gelijktijdigheid worden op de achtergrondagent toegepast…",
   "renameWorkspaceTitle": "Werkruimte hernoemen",
   "renameWorkspaceAccept": "Hernoemen",

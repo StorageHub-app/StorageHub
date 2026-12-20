@@ -138,13 +138,18 @@ await Libraries.LoadAsync<StorageLibrary>();
 // Until CL.Storage ships RuntimeOnly mode, disabling configured connections is
 // the only safe bootstrap: runtime backends are registered by StorageHub and no
 // provider credential is ever written through CodeLogic configuration.
+var liveSettings = transferConfiguration.ToLiveSettings();
+var storageSpeedLimits = new StorageSpeedLimits(
+    liveSettings.TotalUploadBytesPerSecond,
+    liveSettings.TotalDownloadBytesPerSecond);
 Libraries.OverrideConfig<StorageConfig>("CL.Storage", "storage", config =>
 {
     config.Enabled = false;
-    // The desktop's total speed limits, shared by every connection. Read once, at startup, as the
-    // library does: the desktop restarts the agent when they change.
-    config.MaxTotalUploadBytesPerSecond = transferConfiguration.TotalUploadBytesPerSecond;
-    config.MaxTotalDownloadBytesPerSecond = transferConfiguration.TotalDownloadBytesPerSecond;
+    // The desktop's total speed limits, shared by every connection. The library runs this again
+    // each time its section is reloaded, which is how StorageSpeedLimits changes them while the
+    // agent runs: from the values held there, never from anything written to disk.
+    config.MaxTotalUploadBytesPerSecond = storageSpeedLimits.Upload;
+    config.MaxTotalDownloadBytesPerSecond = storageSpeedLimits.Download;
 });
 
 // What the library says about its connections -- a retry, a dropped session, a new one opening --
@@ -193,10 +198,10 @@ await using var transferQueueSubsystem = new TransferQueueAgentSubsystem(
     transferEndpointConnector,
     new TransferQueueWorkerOptions
     {
-        AdaptiveConcurrency = transferConfiguration.Adaptive,
-        MinimumConcurrency = transferConfiguration.Minimum,
-        MaximumConcurrency = transferConfiguration.MaximumTransfers,
-        PerConnectionConcurrency = transferConfiguration.PerConnection
+        AdaptiveConcurrency = liveSettings.TransferLimits.Adaptive,
+        MinimumConcurrency = liveSettings.TransferLimits.Minimum,
+        MaximumConcurrency = liveSettings.TransferLimits.Maximum,
+        PerConnectionConcurrency = liveSettings.TransferLimits.PerConnection
     },
     onInterrupted: profile => connectionLinks.Interrupted(profile, DateTimeOffset.UtcNow));
 await using var storageCommands = new StorageIpcCommandService(
@@ -265,10 +270,35 @@ await using var syncOutboxSubsystem = new SyncOutboxAgentSubsystem(
     syncOutboxProcessor,
     new SyncOutboxWorkerOptions
     {
-        AdaptiveConcurrency = transferConfiguration.Adaptive,
-        MinimumConcurrency = transferConfiguration.Minimum,
-        MaximumConcurrency = transferConfiguration.MaximumSyncs
+        AdaptiveConcurrency = liveSettings.AdaptiveConcurrency,
+        MinimumConcurrency = liveSettings.MinimumConcurrency,
+        MaximumConcurrency = liveSettings.MaximumSyncConcurrency
     });
+
+// Settings the desktop changes while the agent runs, each handed to what runs by it. None stops
+// anything under way: concurrency decides what starts next, and a speed limit reaches each
+// transfer as it opens its stream.
+using var liveSettingsHub = new AgentLiveSettingsHub(liveSettings);
+liveSettingsHub.Add("transfer-concurrency", (settings, _) =>
+{
+    var (adaptive, minimum, maximum, perConnection) = settings.TransferLimits;
+    transferQueueSubsystem.ApplyConcurrency(new TransferConcurrencyLimits(adaptive, minimum, maximum, perConnection));
+    return ValueTask.FromResult(true);
+});
+liveSettingsHub.Add("sync-concurrency", (settings, _) =>
+{
+    syncOutboxSubsystem.ApplyConcurrency(
+        settings.AdaptiveConcurrency,
+        settings.MinimumConcurrency,
+        settings.MaximumSyncConcurrency);
+    return ValueTask.FromResult(true);
+});
+liveSettingsHub.Add(
+    AgentSettingsIpcCommandService.SpeedLimitsConsumer,
+    (settings, cancellationToken) => storageSpeedLimits.ApplyAsync(
+        settings.TotalUploadBytesPerSecond,
+        settings.TotalDownloadBytesPerSecond,
+        cancellationToken));
 var syncCommands = new SyncManagementIpcCommandService(
     syncProfiles,
     syncOrchestration,
@@ -319,6 +349,7 @@ var requestHandler = new AgentIpcRequestHandler(
         new AgentControlIpcCommandService(
             () => shutdown.TrySetResult(),
             Environment.ProcessId),
+        new AgentSettingsIpcCommandService(liveSettingsHub, transferQueueSubsystem, syncOutboxSubsystem),
         shellTransferCommands));
 var ipc = new IpcServerSubsystem(
     agentPlatform.Transport,

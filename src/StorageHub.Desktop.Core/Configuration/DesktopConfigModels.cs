@@ -123,6 +123,12 @@ internal sealed class DesktopConfig : ConfigModelBase
 
     public long? TotalDownloadBytesPerSecond { get; set; }
 
+    /// <summary>
+    /// The queue toolbar's fixed number of transfers, or absent to follow the concurrency above.
+    /// Read by the agent too, under this name, as it starts.
+    /// </summary>
+    public int? TransferConcurrencyOverride { get; set; }
+
     /// <summary>The zone a new schedule starts on; absent follows the operating system.</summary>
     public string? NewScheduleTimeZone { get; set; }
 

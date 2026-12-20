@@ -1,4 +1,5 @@
 using System.Text.Json;
+using StorageHub.Contracts.Ipc;
 
 namespace StorageHub.Agent.Host;
 
@@ -6,6 +7,10 @@ namespace StorageHub.Agent.Host;
 /// The transfer policy the desktop chose: how many transfers and syncs run at once, and the speed
 /// limit shared by everything StorageHub uploads or downloads. Null limits are no limit.
 /// </summary>
+/// <remarks>
+/// What the agent starts with. Changes after that arrive over the pipe as
+/// <see cref="AgentLiveSettings"/>, which this becomes through <see cref="ToLiveSettings"/>.
+/// </remarks>
 internal sealed record AgentTransferConfiguration(
     bool Adaptive,
     int Minimum,
@@ -13,10 +18,10 @@ internal sealed record AgentTransferConfiguration(
     int PerConnection,
     int MaximumSyncs,
     long? TotalUploadBytesPerSecond = null,
-    long? TotalDownloadBytesPerSecond = null)
+    long? TotalDownloadBytesPerSecond = null,
+    int? TransferConcurrencyOverride = null)
 {
-    // 16 GiB/s, the same ceiling the desktop allows.
-    private const long MaximumSpeedLimit = 16L * 1024 * 1024 * 1024;
+    private const long MaximumSpeedLimit = AgentLiveSettingsLimits.MaximumSpeedLimitBytesPerSecond;
 
     public static AgentTransferConfiguration Defaults { get; } = new(true, 1, 4, 2, 2);
 
@@ -84,11 +89,15 @@ internal sealed record AgentTransferConfiguration(
             }
 
             // Each limit stands alone: one the agent cannot use is no limit, and does not cost the
-            // concurrency policy beside it.
+            // concurrency policy beside it. The toolbar override likewise: one out of range is none.
             return (candidate.HasValidBounds ? candidate : Defaults) with
             {
                 TotalUploadBytesPerSecond = ReadSpeedLimit(root, "totalUploadBytesPerSecond"),
-                TotalDownloadBytesPerSecond = ReadSpeedLimit(root, "totalDownloadBytesPerSecond")
+                TotalDownloadBytesPerSecond = ReadSpeedLimit(root, "totalDownloadBytesPerSecond"),
+                TransferConcurrencyOverride = ReadInt(root, "transferConcurrencyOverride", 0) is
+                    >= 1 and <= AgentLiveSettingsLimits.MaximumConcurrencyOverride and var fixedCount
+                    ? fixedCount
+                    : null
             };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -97,13 +106,25 @@ internal sealed record AgentTransferConfiguration(
         }
     }
 
-    private bool HasValidBounds =>
-        Minimum is >= 1 and <= 8 &&
-        MaximumTransfers is >= 1 and <= 32 &&
-        Minimum <= MaximumTransfers &&
-        PerConnection is >= 1 and <= 16 &&
-        MaximumSyncs is >= 1 and <= 8 &&
-        Minimum <= MaximumSyncs;
+    /// <summary>The same settings as the desktop sends them while the agent runs.</summary>
+    public AgentLiveSettings ToLiveSettings() => new(
+        Adaptive,
+        Minimum,
+        MaximumTransfers,
+        PerConnection,
+        MaximumSyncs,
+        TransferConcurrencyOverride,
+        TotalUploadBytesPerSecond,
+        TotalDownloadBytesPerSecond);
+
+    // Held to the bounds the pipe holds a live change to, the speed limits and the override
+    // aside: each of those is read on its own above.
+    private bool HasValidBounds => (this with
+    {
+        TotalUploadBytesPerSecond = null,
+        TotalDownloadBytesPerSecond = null,
+        TransferConcurrencyOverride = null
+    }).ToLiveSettings().HasValidBounds;
 
     // TryGetInt32 and TryGetInt64 throw, rather than answer false, for anything that is not a
     // number, and "no limit" is written as null. The agent read every installation's settings that

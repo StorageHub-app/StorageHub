@@ -18,6 +18,23 @@ chosen is written down in [Versioning and merges](docs/versioning.md).
 
 ## Unreleased
 
+**Transfer settings apply while transfers run.** Changing how many transfers or synchronizations
+run at once, or the total speed limits, used to wait for the background agent to restart once
+nothing was running. With a long queue that point never came, so a saved change never applied,
+and a large S3 queue could stay at one file at a time. The agent now takes the change at once and
+stops nothing already running: a higher limit starts more transfers straight away, a lower one
+lets the running ones finish first, and a new speed limit applies to each file as it starts.
+
+**Transfers at once, from the queue.** The transfer queue's toolbar has an "At once" choice:
+Auto follows Settings, or pick a number from 1 to 64. A number is the total and the limit on any
+one connection, so a single bucket or server can use all of it. It applies immediately and is
+remembered.
+
+**Adaptive concurrency ramps on small files.** The automatic tuning judged each file on its own,
+so a run of small files looked slow and kept it at the lowest setting. It now measures what all
+running transfers achieve together, counting files as well as bytes. "Start with" and
+"Maximum synchronizations" in Settings now go up to 16.
+
 ## 2.5.0 — 2026-12-05
 
 **SSH key import.** StorageHub detects the private-key format from the file contents.

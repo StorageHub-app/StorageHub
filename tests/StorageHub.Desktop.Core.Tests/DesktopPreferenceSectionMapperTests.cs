@@ -27,6 +27,7 @@ public sealed class DesktopPreferenceSectionMapperTests
         [nameof(DesktopUpdatePreferences.ConnectionsPanelVisible)] = "machine-specific window layout",
         [nameof(DesktopUpdatePreferences.ConnectionsPanelSide)] = "machine-specific window layout",
         [nameof(DesktopUpdatePreferences.TransferQueueVisible)] = "machine-specific window layout",
+        [nameof(DesktopUpdatePreferences.TransferConcurrencyOverride)] = "machine-specific queue toolbar choice",
 
         // A View menu toggle, kept where it was flipped like the panels beside it, rather than a
         // setting somebody would expect a colleague's file to change.

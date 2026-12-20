@@ -442,6 +442,101 @@ public sealed class TransferQueueAgentSubsystemTests : IDisposable
         await worker.StopAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
     }
 
+    /// <summary>
+    /// The limits the desktop changes while the queue runs: a higher one starts more at once with no
+    /// restart, and a lower one stops nothing running, only holding back the next transfer until
+    /// the running ones are under it.
+    /// </summary>
+    [Fact]
+    public async Task Concurrency_changed_while_running_never_stops_a_transfer_and_governs_the_next_claims()
+    {
+        var fixture = await CreateFixtureAsync();
+        TransferIntent[] intents =
+        [
+            fixture.Intent,
+            CreateSiblingIntent(fixture.Intent, "second.bin"),
+            CreateSiblingIntent(fixture.Intent, "third.bin"),
+            CreateSiblingIntent(fixture.Intent, "fourth.bin")
+        ];
+        foreach (var queued in intents.Skip(1))
+        {
+            Assert.True(await fixture.InnerStore.TryEnqueueAsync(queued));
+        }
+
+        var entered = 0;
+        var source = new FakeSession(
+            fixture.Intent.Source.ProfileId,
+            fixture.Intent.Source.RootIdentity,
+            Capabilities(StorageFeature.ReadStream))
+        {
+            Entry = StorageEntry.Create(
+                fixture.Intent.Source,
+                StorageEntryKind.File,
+                fixture.Intent.ExpectedLength).Value,
+            ReadStreamFactory = () => new CountingBlockingReadStream(() => Interlocked.Increment(ref entered))
+        };
+        var destination = new FakeSession(
+            fixture.Intent.Destination.ProfileId,
+            fixture.Intent.Destination.RootIdentity,
+            Capabilities(StorageFeature.WriteStream, StorageFeature.ConditionalCreate));
+        var connector = new FakeConnector(new Dictionary<ConnectionProfileId, Func<FakeConnection>>
+        {
+            [source.ProfileId] = () => new FakeConnection(source),
+            [destination.ProfileId] = () => new FakeConnection(destination)
+        });
+        await using var worker = CreateWorker(
+            fixture.Store,
+            connector,
+            Options() with { MaximumConcurrency = 1, PerConnectionConcurrency = 1 });
+        await worker.InitializeAsync(CancellationToken.None);
+        await worker.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(() => Volatile.Read(ref entered) == 1);
+
+        // Raised: the waiting workers start more, without a restart.
+        worker.ApplyConcurrency(new TransferConcurrencyLimits(false, 1, 3, 3));
+        await WaitUntilAsync(() => Volatile.Read(ref entered) == 3);
+
+        // Lowered: every running transfer goes on, and the fourth still waits.
+        worker.ApplyConcurrency(new TransferConcurrencyLimits(false, 1, 1, 1));
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        Assert.Equal(3, worker.ActiveExecutionCount);
+        var jobs = await Task.WhenAll(intents.Select(intent => fixture.InnerStore.FindAsync(intent.TransferJobId).AsTask()));
+        var running = jobs.Where(job => job?.State.State == TransferState.Transferring).Select(job => job!).ToArray();
+        Assert.Equal(3, running.Length);
+        var waiting = Assert.Single(jobs, job => job?.State.State == TransferState.Pending)!;
+
+        // It starts only once the running ones are under the new limit of one.
+        for (var i = 0; i < running.Length; i++)
+        {
+            Assert.Equal(
+                ActiveTransferCancellationResult.Accepted,
+                worker.TryRequestActiveCancellation(running[i].Intent.TransferJobId, running[i].State.Revision));
+            if (i < running.Length - 1)
+            {
+                await WaitUntilAsync(() => worker.ActiveExecutionCount == running.Length - 1 - i);
+                await Task.Delay(TimeSpan.FromMilliseconds(100));
+                Assert.Equal(3, Volatile.Read(ref entered));
+                Assert.Equal(
+                    TransferState.Pending,
+                    (await fixture.InnerStore.FindAsync(waiting.Intent.TransferJobId))?.State.State);
+            }
+        }
+
+        await WaitUntilAsync(() => Volatile.Read(ref entered) == 4);
+        Assert.Equal(1, worker.ActiveExecutionCount);
+        await worker.StopAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The queue did not reach the expected state in time.");
+            await Task.Delay(TimeSpan.FromMilliseconds(10));
+        }
+    }
+
     [Fact]
     public async Task Per_connection_limit_applies_before_provider_io()
     {

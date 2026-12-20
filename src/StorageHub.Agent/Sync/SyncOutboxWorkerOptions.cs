@@ -2,6 +2,9 @@ namespace StorageHub.Agent.Sync;
 
 public sealed record SyncOutboxWorkerOptions
 {
+    /// <summary>The most synchronizations that may ever run at once.</summary>
+    public const int Ceiling = 16;
+
     public int MaximumConcurrency { get; init; } = 1;
     public int MinimumConcurrency { get; init; } = 1;
     public bool AdaptiveConcurrency { get; init; }
@@ -20,11 +23,11 @@ public sealed record SyncOutboxWorkerOptions
 
     internal void Validate()
     {
-        if (MaximumConcurrency is < 1 or > 8)
+        if (MaximumConcurrency is < 1 or > Ceiling)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(MaximumConcurrency),
-                "Sync outbox concurrency must be between 1 and 8.");
+                $"Sync outbox concurrency must be between 1 and {Ceiling}.");
         }
 
         if (MinimumConcurrency < 1 || MinimumConcurrency > MaximumConcurrency)

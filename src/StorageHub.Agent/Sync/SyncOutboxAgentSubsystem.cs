@@ -49,11 +49,12 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
         _processor = processor ?? throw new ArgumentNullException(nameof(processor));
         _options = options ?? new SyncOutboxWorkerOptions();
         _options.Validate();
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _adaptiveConcurrency = new AdaptiveConcurrencyController(
             _options.AdaptiveConcurrency,
             _options.MinimumConcurrency,
-            _options.MaximumConcurrency);
-        _timeProvider = timeProvider ?? TimeProvider.System;
+            _options.MaximumConcurrency,
+            _timeProvider);
         _ownerId = ownerId ?? $"storagehub-sync-{Guid.NewGuid():N}";
         if (string.IsNullOrWhiteSpace(_ownerId) || _ownerId.Length > 256 || _ownerId.Any(char.IsControl))
         {
@@ -70,6 +71,24 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
     public int ActiveCount => Volatile.Read(ref _activeCount);
 
     public int CurrentConcurrencyLimit => _adaptiveConcurrency.CurrentLimit;
+
+    public int MaximumConcurrencyLimit => _adaptiveConcurrency.MaximumLimit;
+
+    /// <summary>
+    /// Takes new limits while synchronizations run. None is stopped: the limit decides only
+    /// whether the next one may start.
+    /// </summary>
+    public void ApplyConcurrency(bool adaptive, int minimum, int maximum)
+    {
+        if (maximum is < 1 or > SyncOutboxWorkerOptions.Ceiling || minimum < 1 || minimum > maximum)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maximum),
+                $"Sync concurrency limits must be ordered between 1 and {SyncOutboxWorkerOptions.Ceiling}.");
+        }
+
+        _adaptiveConcurrency.Reconfigure(adaptive, minimum, maximum);
+    }
 
     public long CompletedCount => Interlocked.Read(ref _completed);
 
@@ -109,7 +128,8 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
             }
 
             _lifetime = new CancellationTokenSource();
-            _workers = Enumerable.Range(0, _options.MaximumConcurrency)
+            // As many workers as the limit could ever allow; those past the current limit wait.
+            _workers = Enumerable.Range(0, SyncOutboxWorkerOptions.Ceiling)
                 .Select(index => Task.Run(() => WorkerLoopAsync(index, _lifetime.Token), CancellationToken.None))
                 .ToArray();
             _started = true;
@@ -157,6 +177,14 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
             throw new InvalidOperationException("The sync outbox worker must be initialized before claiming work.");
         }
 
+        // The limit counts what runs, not which worker asks: lowered while synchronizations run, a
+        // worker that finished must not start another beside ones that have not. The slot is
+        // taken before the claim, atomically, so two workers cannot both see room for one.
+        if (!TryReserveSlot())
+        {
+            return false;
+        }
+
         IReadOnlyList<OutboxDeliveryLease> leases;
         try
         {
@@ -171,21 +199,22 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            _ = Interlocked.Decrement(ref _activeCount);
             throw;
         }
         catch (Exception)
         {
+            _ = Interlocked.Decrement(ref _activeCount);
             Volatile.Write(ref _lastInfrastructureFailure, "The sync outbox could not claim durable work.");
             throw;
         }
 
         if (leases.Count == 0)
         {
+            _ = Interlocked.Decrement(ref _activeCount);
             return false;
         }
 
-        _ = Interlocked.Increment(ref _activeCount);
-        var startedAt = _timeProvider.GetTimestamp();
         var succeeded = false;
         try
         {
@@ -209,10 +238,9 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
         }
         finally
         {
-            var elapsed = _timeProvider.GetElapsedTime(startedAt, _timeProvider.GetTimestamp());
             if (succeeded)
             {
-                _adaptiveConcurrency.ReportSuccess(1, elapsed);
+                _adaptiveConcurrency.ReportSuccess(0);
             }
             else if (!cancellationToken.IsCancellationRequested)
             {
@@ -244,7 +272,7 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
         }
 
         return Task.FromResult(SubsystemHealth.Healthy(
-            $"Sync outbox healthy; active={ActiveCount}, concurrency={CurrentConcurrencyLimit}/{_options.MaximumConcurrency}, completed={CompletedCount}, retries={RetryCount}, dead-lettered={DeadLetterCount}, lease-lost={LeaseLossCount}."));
+            $"Sync outbox healthy; active={ActiveCount}, concurrency={CurrentConcurrencyLimit}/{MaximumConcurrencyLimit}, completed={CompletedCount}, retries={RetryCount}, dead-lettered={DeadLetterCount}, lease-lost={LeaseLossCount}."));
     }
 
     public async ValueTask DisposeAsync()
@@ -257,6 +285,24 @@ public sealed class SyncOutboxAgentSubsystem : IAgentSubsystem, IAsyncDisposable
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
         _disposed = true;
         _lifecycleGate.Dispose();
+    }
+
+    /// <summary>Counts one more running synchronization if the limit has room for it.</summary>
+    private bool TryReserveSlot()
+    {
+        while (true)
+        {
+            var running = Volatile.Read(ref _activeCount);
+            if (running >= _adaptiveConcurrency.CurrentLimit)
+            {
+                return false;
+            }
+
+            if (Interlocked.CompareExchange(ref _activeCount, running + 1, running) == running)
+            {
+                return true;
+            }
+        }
     }
 
     private async Task WorkerLoopAsync(int workerIndex, CancellationToken cancellationToken)

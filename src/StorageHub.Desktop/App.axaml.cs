@@ -82,9 +82,20 @@ public partial class App : global::Avalonia.Application
         // An agent left over from before an update is replaced once it is idle.
         model.ExpectedAgentVersion = DesktopApplicationVersion.Current;
 
-        // And restarts it for a saved change to what it reads only as it starts, the concurrency
-        // and total speed limits, once the transfers running then have finished.
+        // Hands the running agent a saved change to what it runs by -- concurrency, the queue's
+        // override, the total speed limits -- and restarts it, once idle, only where it cannot
+        // take them while running.
+        model.AgentSettingsClient = static () => new NamedPipeAgentSettingsAgentClient();
         model.AgentLifecycle = AgentLifecycleControllers.ThatCanRestartTheAgent;
+
+        // The queue toolbar's override: saved, so it holds after a restart, and handed to the
+        // agent at once, which starts more transfers or lets the running ones run down to it.
+        model.Queue.ConcurrencyOverride = ShellPreview.ReadPreferences()?.TransferConcurrencyOverride;
+        model.Queue.ConcurrencyOverrideChosen = count =>
+        {
+            ShellPreview.UpdatePreferences(preferences => preferences with { TransferConcurrencyOverride = count });
+            _ = model.ApplyAgentSettingsAsync();
+        };
 
         // The first command with somewhere to go. Settings opens over the shell, edits a
         // working copy, and writes through DesktopConfigStore on Apply.

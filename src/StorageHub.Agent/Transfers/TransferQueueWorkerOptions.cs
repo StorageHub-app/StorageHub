@@ -26,22 +26,13 @@ public sealed record TransferQueueWorkerOptions
 
     internal void Validate()
     {
-        if (MaximumConcurrency is < 1 or > 32)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(MaximumConcurrency),
-                "Transfer concurrency must be between 1 and 32.");
-        }
-
-        if (MinimumConcurrency < 1 || MinimumConcurrency > MaximumConcurrency)
-        {
-            throw new ArgumentOutOfRangeException(nameof(MinimumConcurrency));
-        }
-
-        if (PerConnectionConcurrency is < 1 or > 16)
-        {
-            throw new ArgumentOutOfRangeException(nameof(PerConnectionConcurrency));
-        }
+        // The same bounds the queue takes while it runs, so a limit it starts with is one it
+        // could have been given later, and the other way round.
+        new TransferConcurrencyLimits(
+            AdaptiveConcurrency,
+            MinimumConcurrency,
+            MaximumConcurrency,
+            PerConnectionConcurrency).Validate();
 
         ValidatePositive(PollInterval, nameof(PollInterval));
         ValidatePositive(LeaseDuration, nameof(LeaseDuration));

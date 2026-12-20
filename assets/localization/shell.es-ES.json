@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "Archivo editado subido correctamente.",
   "statusConcurrencyRestartRequired": "Configuración de simultaneidad guardada; reinicie StorageHub para aplicarla.",
   "statusConcurrencyPendingIdle": "Configuración de simultaneidad guardada; el agente se reiniciará cuando el trabajo activo esté inactivo de forma segura.",
+  "statusAgentSettingsAppliedLive": "Configuración de transferencias aplicada. Las transferencias en curso continúan; las nuevas siguen los nuevos límites.",
   "statusApplyingConcurrency": "Aplicando la configuración de simultaneidad al agente en segundo plano…",
   "renameWorkspaceTitle": "Renombrar espacio de trabajo",
   "renameWorkspaceAccept": "Renombrar",

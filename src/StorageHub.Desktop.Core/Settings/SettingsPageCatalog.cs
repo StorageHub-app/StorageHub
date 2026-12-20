@@ -315,22 +315,25 @@ internal static class SettingsPageCatalog
                     Write = (p, v) => p with { AdaptiveConcurrency = Flag(v) }
                 },
                 Concurrency(
-                    "start-with", Ui.Settings.StartWith, Ui.Settings.MinimumConcurrencyHint, 8,
+                    "start-with", Ui.Settings.StartWith, Ui.Settings.MinimumConcurrencyHint,
+                    AgentLiveSettingsLimits.MaximumStartingConcurrency,
                     static p => p.MinimumConcurrency,
                     static (p, value) => p with { MinimumConcurrency = value },
                     enabled: static p => p.AdaptiveConcurrency),
                 Concurrency(
-                    "maximum-transfers", Ui.Settings.MaximumTransfers, Ui.Settings.MaximumTransfersHint, 32,
+                    "maximum-transfers", Ui.Settings.MaximumTransfers, Ui.Settings.MaximumTransfersHint,
+                    AgentLiveSettingsLimits.MaximumTransferConcurrency,
                     static p => p.MaximumTransferConcurrency,
                     static (p, value) => p with { MaximumTransferConcurrency = value },
                     floor: static p => p.MinimumConcurrency),
                 Concurrency(
-                    "per-connection", Ui.Settings.PerConnection, Ui.Settings.PerConnectionHint, 16,
+                    "per-connection", Ui.Settings.PerConnection, Ui.Settings.PerConnectionHint,
+                    AgentLiveSettingsLimits.MaximumPerConnectionConcurrency,
                     static p => p.PerConnectionConcurrency,
                     static (p, value) => p with { PerConnectionConcurrency = value }),
                 Concurrency(
                     "maximum-synchronizations", Ui.Settings.MaximumSynchronizations,
-                    Ui.Settings.MaximumSynchronizationsHint, 8,
+                    Ui.Settings.MaximumSynchronizationsHint, AgentLiveSettingsLimits.MaximumSyncConcurrency,
                     static p => p.MaximumSyncConcurrency,
                     static (p, value) => p with { MaximumSyncConcurrency = value },
                     floor: static p => p.MinimumConcurrency)

@@ -492,6 +492,73 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
 
     public static string NextLabel => Ui.Transfer.Next;
 
+    public static string ConcurrencyLabel => Ui.Transfer.ConcurrencyLabel;
+
+    public static string ConcurrencyName => Ui.Transfer.ConcurrencyName;
+
+    public static string ConcurrencyHint => Ui.Transfer.ConcurrencyHint;
+
+    /// <summary>
+    /// The fixed numbers the "At once" drop-down offers after Auto: every one at the low end, where
+    /// one more matters, and wider steps up to the agent's ceiling of 64.
+    /// </summary>
+    internal static readonly int[] ConcurrencyCounts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64];
+
+    /// <summary>Auto, then <see cref="ConcurrencyCounts"/>.</summary>
+    public IReadOnlyList<string> ConcurrencyChoices { get; } =
+        [Ui.Transfer.ConcurrencyAuto, .. ConcurrencyCounts.Select(static count => count.ToString(CultureInfo.CurrentCulture))];
+
+    private int? _concurrencyOverride;
+
+    /// <summary>
+    /// The fixed number of transfers chosen here, or null for Auto. Setting it shows it without
+    /// telling anyone, as the saved choice is shown when the shell opens; choosing in the
+    /// drop-down tells <see cref="ConcurrencyOverrideChosen"/>.
+    /// </summary>
+    internal int? ConcurrencyOverride
+    {
+        get => _concurrencyOverride;
+        set
+        {
+            // One the drop-down does not offer -- a hand-edited file -- shows as the nearest it does.
+            var shown = value is { } count
+                ? ConcurrencyCounts.MinBy(offered => Math.Abs(offered - count))
+                : (int?)null;
+            if (_concurrencyOverride == shown) return;
+            _concurrencyOverride = shown;
+            Raise(nameof(SelectedConcurrencyChoice));
+        }
+    }
+
+    /// <summary>Told the number chosen in the drop-down, or null for Auto. Null in a preview.</summary>
+    internal Action<int?>? ConcurrencyOverrideChosen
+    {
+        get => _concurrencyOverrideChosen;
+        set
+        {
+            _concurrencyOverrideChosen = value;
+            Raise(nameof(CanChooseConcurrency));
+        }
+    }
+
+    private Action<int?>? _concurrencyOverrideChosen;
+
+    /// <summary>Whether the drop-down can change anything, which it cannot in a preview.</summary>
+    public bool CanChooseConcurrency => ConcurrencyOverrideChosen is not null;
+
+    /// <summary>Which of <see cref="ConcurrencyChoices"/> is shown: 0 for Auto.</summary>
+    public int SelectedConcurrencyChoice
+    {
+        get => _concurrencyOverride is { } count ? Array.IndexOf(ConcurrencyCounts, count) + 1 : 0;
+        set
+        {
+            if (value < 0 || value > ConcurrencyCounts.Length || value == SelectedConcurrencyChoice) return;
+            _concurrencyOverride = value == 0 ? null : ConcurrencyCounts[value - 1];
+            Raise(nameof(SelectedConcurrencyChoice));
+            ConcurrencyOverrideChosen?.Invoke(_concurrencyOverride);
+        }
+    }
+
     public static string NextHint => Ui.Transfer.NextPage;
 
     public static string ClearSelectedLabel => Ui.Transfer.ClearSelectedHistory;

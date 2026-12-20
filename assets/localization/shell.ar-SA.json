@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "تم رفع الملف المحرَّر بنجاح.",
   "statusConcurrencyRestartRequired": "تم حفظ إعدادات التزامن؛ أعد تشغيل StorageHub لتطبيقها.",
   "statusConcurrencyPendingIdle": "تم حفظ إعدادات التزامن؛ سيُعاد تشغيل الوكيل عندما يصبح العمل النشط خاملًا بأمان.",
+  "statusAgentSettingsAppliedLive": "طُبّقت إعدادات النقل. تستمر عمليات النقل الجارية؛ وتتبع العمليات الجديدة الحدود الجديدة.",
   "statusApplyingConcurrency": "جارٍ تطبيق إعدادات التزامن على وكيل الخلفية…",
   "renameWorkspaceTitle": "إعادة تسمية مساحة العمل",
   "renameWorkspaceAccept": "إعادة تسمية",

@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "편집한 파일을 업로드했습니다.",
   "statusConcurrencyRestartRequired": "동시 실행 설정이 저장되었습니다. 적용하려면 StorageHub를 다시 시작하십시오.",
   "statusConcurrencyPendingIdle": "동시 실행 설정이 저장되었습니다. 진행 중인 작업이 안전하게 유휴 상태가 되면 에이전트가 다시 시작됩니다.",
+  "statusAgentSettingsAppliedLive": "전송 설정이 적용되었습니다. 실행 중인 전송은 계속되고, 새 전송은 새 한도를 따릅니다.",
   "statusApplyingConcurrency": "백그라운드 에이전트에 동시 실행 설정을 적용하는 중…",
   "renameWorkspaceTitle": "작업 영역 이름 바꾸기",
   "renameWorkspaceAccept": "이름 바꾸기",

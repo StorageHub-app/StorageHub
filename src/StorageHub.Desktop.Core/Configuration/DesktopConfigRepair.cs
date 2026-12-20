@@ -109,13 +109,7 @@ internal static class DesktopConfigRepair
     {
         ArgumentNullException.ThrowIfNull(preferences);
         var defaults = DesktopUpdatePreferences.Defaults;
-        var concurrencyIsValid =
-            preferences.MinimumConcurrency is >= 1 and <= 8 &&
-            preferences.MaximumTransferConcurrency is >= 1 and <= 32 &&
-            preferences.MinimumConcurrency <= preferences.MaximumTransferConcurrency &&
-            preferences.PerConnectionConcurrency is >= 1 and <= 16 &&
-            preferences.MaximumSyncConcurrency is >= 1 and <= 8 &&
-            preferences.MinimumConcurrency <= preferences.MaximumSyncConcurrency;
+        var concurrencyIsValid = ConcurrencyIsValid(preferences);
 
         return preferences with
         {
@@ -143,6 +137,7 @@ internal static class DesktopConfigRepair
                 : defaults.MaximumSyncConcurrency,
             TotalUploadBytesPerSecond = DesktopUpdatePreferences.ValidSpeedLimit(preferences.TotalUploadBytesPerSecond),
             TotalDownloadBytesPerSecond = DesktopUpdatePreferences.ValidSpeedLimit(preferences.TotalDownloadBytesPerSecond),
+            TransferConcurrencyOverride = DesktopUpdatePreferences.ValidConcurrencyOverride(preferences.TransferConcurrencyOverride),
             Appearance = Enum.IsDefined(preferences.Appearance) ? preferences.Appearance : DesktopAppearance.System,
             ConnectionDefaults = preferences.ConnectionDefaults is null
                 ? null
@@ -273,12 +268,9 @@ internal static class DesktopConfigRepair
             return "External editor preferences exceed the permitted bounds.";
         }
 
-        if (preferences.MinimumConcurrency is < 1 or > 8 ||
-            preferences.MaximumTransferConcurrency is < 1 or > 32 ||
-            preferences.MinimumConcurrency > preferences.MaximumTransferConcurrency ||
-            preferences.PerConnectionConcurrency is < 1 or > 16 ||
-            preferences.MaximumSyncConcurrency is < 1 or > 8 ||
-            preferences.MinimumConcurrency > preferences.MaximumSyncConcurrency)
+        if (!ConcurrencyIsValid(preferences) ||
+            DesktopUpdatePreferences.ValidConcurrencyOverride(preferences.TransferConcurrencyOverride) !=
+                preferences.TransferConcurrencyOverride)
         {
             return "The number of transfers or synchronizations at once is outside what StorageHub allows.";
         }
@@ -288,6 +280,18 @@ internal static class DesktopConfigRepair
                 ? "A speed limit is outside what StorageHub allows."
                 : null;
     }
+
+    /// <summary>
+    /// Whether the concurrency settings are inside the bounds the agent holds them to, which are
+    /// the contract's, so the desktop never saves what the agent would refuse.
+    /// </summary>
+    private static bool ConcurrencyIsValid(DesktopUpdatePreferences preferences) =>
+        (preferences.ToAgentLiveSettings() with
+        {
+            TransferConcurrencyOverride = null,
+            TotalUploadBytesPerSecond = null,
+            TotalDownloadBytesPerSecond = null
+        }).HasValidBounds;
 
     /// <summary>
     /// Whether an external editor path is storable. Internal so the settings importer applies the

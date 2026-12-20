@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "Изменённый файл успешно отправлен.",
   "statusConcurrencyRestartRequired": "Настройки параллелизма сохранены; перезапустите StorageHub, чтобы применить их.",
   "statusConcurrencyPendingIdle": "Настройки параллелизма сохранены; агент перезапустится, когда активные задачи безопасно завершатся.",
+  "statusAgentSettingsAppliedLive": "Параметры передачи применены. Выполняющиеся передачи продолжаются; новые следуют новым ограничениям.",
   "statusApplyingConcurrency": "Применение настроек параллелизма к фоновому агенту…",
   "renameWorkspaceTitle": "Переименование рабочей области",
   "renameWorkspaceAccept": "Переименовать",

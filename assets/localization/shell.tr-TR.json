@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "Düzenlenen dosya başarıyla yüklendi.",
   "statusConcurrencyRestartRequired": "Eşzamanlılık ayarları kaydedildi; uygulamak için StorageHub'ı yeniden başlatın.",
   "statusConcurrencyPendingIdle": "Eşzamanlılık ayarları kaydedildi; etkin işler güvenle boşa çıktığında aracı yeniden başlatılacak.",
+  "statusAgentSettingsAppliedLive": "Aktarım ayarları uygulandı. Çalışan aktarımlar devam eder; yenileri yeni sınırları izler.",
   "statusApplyingConcurrency": "Eşzamanlılık ayarları arka plan aracısına uygulanıyor…",
   "renameWorkspaceTitle": "Çalışma Alanını Yeniden Adlandır",
   "renameWorkspaceAccept": "Yeniden adlandır",

@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "Відредагований файл успішно вивантажено.",
   "statusConcurrencyRestartRequired": "Параметри паралелізму збережено; перезапустіть StorageHub, щоб їх застосувати.",
   "statusConcurrencyPendingIdle": "Параметри паралелізму збережено; агент перезапуститься, коли активна робота безпечно завершиться.",
+  "statusAgentSettingsAppliedLive": "Налаштування передавання застосовано. Поточні передавання тривають; нові дотримуються нових обмежень.",
   "statusApplyingConcurrency": "Застосування параметрів паралелізму до фонового агента…",
   "renameWorkspaceTitle": "Перейменування робочого простору",
   "renameWorkspaceAccept": "Перейменувати",

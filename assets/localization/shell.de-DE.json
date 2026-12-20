@@ -38,6 +38,7 @@
   "statusEditedFileUploaded": "Die bearbeitete Datei wurde hochgeladen.",
   "statusConcurrencyRestartRequired": "Die Parallelitätseinstellungen wurden gespeichert; starten Sie StorageHub neu, um sie anzuwenden.",
   "statusConcurrencyPendingIdle": "Die Parallelitätseinstellungen wurden gespeichert; der Agent startet neu, sobald die laufende Arbeit sicher im Leerlauf ist.",
+  "statusAgentSettingsAppliedLive": "Übertragungseinstellungen übernommen. Laufende Übertragungen gehen weiter; neue folgen den neuen Grenzen.",
   "statusApplyingConcurrency": "Die Parallelitätseinstellungen werden auf den Hintergrundagenten angewendet…",
   "renameWorkspaceTitle": "Arbeitsbereich umbenennen",
   "renameWorkspaceAccept": "Umbenennen",

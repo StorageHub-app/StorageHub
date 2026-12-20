@@ -8,7 +8,7 @@
       "storagehub.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Security": "[2.3.0, )"
+          "StorageHub.Security": "[2.5.1, )"
         }
       },
       "storagehub.security": {

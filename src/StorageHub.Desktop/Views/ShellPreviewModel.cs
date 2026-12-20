@@ -1,3 +1,4 @@
+using StorageHub.Contracts.Ipc;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
@@ -1337,20 +1338,77 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
         AgentStatus is { } status ? status.ActiveTransfers + status.ActiveSyncRuns : 0);
 
     /// <summary>
-    /// Gets the agent to read saved concurrency and speed limits, which it reads only as it starts.
+    /// Hands the agent the saved settings it runs by -- concurrency, the queue's override, the total
+    /// speed limits -- while it runs, without stopping anything it is doing.
     /// </summary>
     /// <remarks>
-    /// As 1.4 did it: nothing running, and the agent restarts now; transfers or synchronizations
-    /// running, and it waits until the agent reports none, rather than cutting them off to apply a
-    /// setting. Either way the status bar says which, since a saved number that has not taken
-    /// effect yet looks exactly like one that has, and goes on saying it until the restart is done.
+    /// Live first: the agent takes them over the pipe, and a lower limit only keeps new transfers
+    /// from starting until the running ones have finished. It falls back to what 1.4 did -- restart
+    /// the agent once nothing runs -- only where the agent cannot take them live: one from before
+    /// live settings, or total speed limits the storage library would not change while running.
+    /// That fallback waits for an idle queue, which a long queue never reaches, and is why live
+    /// settings exist at all.
     /// </remarks>
     internal Task ApplyAgentSettingsAsync()
     {
         if (_closing) return Task.CompletedTask;
 
-        // A restart already under way may have read the settings before this save, so this one
-        // follows it rather than overlapping it.
+        // A restart under way reads the saved file as the agent comes back up, so what was just
+        // saved reaches it either way; one more after it makes sure.
+        if (_restartingAgent)
+        {
+            _agentRestartPending = true;
+            return AgentSettingsRestart;
+        }
+
+        return ApplyAgentSettingsLiveAsync();
+    }
+
+    /// <summary>
+    /// Builds the client that hands settings to the running agent. Set by the application; null in
+    /// a preview, where there is no agent to hand them to.
+    /// </summary>
+    internal Func<IAgentSettingsAgentClient>? AgentSettingsClient { get; set; }
+
+    private async Task ApplyAgentSettingsLiveAsync()
+    {
+        var saved = ShellPreview.ReadPreferences();
+        if (saved is not null && AgentSettingsClient is { } connect)
+        {
+            AgentSettingsApplyResponse? applied = null;
+            try
+            {
+                await using var client = connect();
+                applied = await client.ApplyAsync(saved.ToAgentLiveSettings()).ConfigureAwait(true);
+            }
+            catch (Exception error) when (error is NotSupportedException or IOException or TimeoutException or
+                InvalidDataException or UnauthorizedAccessException or InvalidOperationException or
+                OperationCanceledException or ArgumentException)
+            {
+                // Not taken live, for whatever reason: restarting the agent once it is idle still
+                // applies the settings, as it always did.
+            }
+
+            if (applied is { SpeedLimitsApplied: true })
+            {
+                Say(Ui.Shell.StatusAgentSettingsAppliedLive);
+                return;
+            }
+        }
+
+        await RestartAgentWhenIdleAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// The fallback, as 1.4 did it: nothing running, and the agent restarts now; transfers or
+    /// synchronizations running, and it waits until the agent reports none, rather than cutting
+    /// them off to apply a setting. Either way the status bar says which, since a saved number that
+    /// has not taken effect yet looks exactly like one that has, and goes on saying it until the
+    /// restart is done.
+    /// </summary>
+    private Task RestartAgentWhenIdleAsync()
+    {
+        if (_closing) return Task.CompletedTask;
         if (_restartingAgent)
         {
             _agentRestartPending = true;
@@ -2164,7 +2222,7 @@ internal static class ShellPreview
         }
     }
 
-    private static void UpdatePreferences(Func<DesktopUpdatePreferences, DesktopUpdatePreferences> change)
+    internal static void UpdatePreferences(Func<DesktopUpdatePreferences, DesktopUpdatePreferences> change)
     {
         try
         {

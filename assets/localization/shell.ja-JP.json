@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "編集したファイルをアップロードしました。",
   "statusConcurrencyRestartRequired": "同時実行数の設定を保存しました。適用するには StorageHub を再起動してください。",
   "statusConcurrencyPendingIdle": "同時実行数の設定を保存しました。実行中の作業が安全にアイドルになった時点でエージェントが再起動します。",
+  "statusAgentSettingsAppliedLive": "転送設定を適用しました。実行中の転送は続行され、新しい転送は新しい上限に従います。",
   "statusApplyingConcurrency": "同時実行数の設定をバックグラウンドエージェントに適用しています…",
   "renameWorkspaceTitle": "ワークスペース名の変更",
   "renameWorkspaceAccept": "名前の変更",

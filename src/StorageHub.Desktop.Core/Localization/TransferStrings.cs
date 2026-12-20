@@ -84,6 +84,15 @@ internal sealed class TransferStrings : LocalizationModelBase
 
     public string Next { get; set; } = "Next";
 
+    public string ConcurrencyLabel { get; set; } = "At once:";
+
+    public string ConcurrencyName { get; set; } = "Transfers at once";
+
+    public string ConcurrencyAuto { get; set; } = "Auto";
+
+    public string ConcurrencyHint { get; set; } =
+        "How many transfers run at once. Auto follows Settings; a number runs exactly that many, on any one connection too. Running transfers are never stopped: a lower number takes effect as they finish.";
+
     public string NextPage { get; set; } = "Show the next queue page";
 
     public string ClearHistory { get; set; } = "Clear history";

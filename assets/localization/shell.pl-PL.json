@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "Edytowany plik został pomyślnie wysłany.",
   "statusConcurrencyRestartRequired": "Ustawienia współbieżności zapisane; uruchom ponownie StorageHub, aby je zastosować.",
   "statusConcurrencyPendingIdle": "Ustawienia współbieżności zapisane; agent uruchomi się ponownie, gdy aktywna praca bezpiecznie się zakończy.",
+  "statusAgentSettingsAppliedLive": "Zastosowano ustawienia transferów. Trwające transfery są kontynuowane; nowe stosują nowe limity.",
   "statusApplyingConcurrency": "Stosowanie ustawień współbieżności w agencie w tle…",
   "renameWorkspaceTitle": "Zmień nazwę obszaru roboczego",
   "renameWorkspaceAccept": "Zmień nazwę",

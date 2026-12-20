@@ -8,14 +8,14 @@
       "storagehub.domain": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.3.0, )"
+          "StorageHub.Contracts": "[2.5.1, )"
         }
       },
       "storagehub.storage": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.3.0, )",
-          "StorageHub.Domain": "[2.3.0, )"
+          "StorageHub.Contracts": "[2.5.1, )",
+          "StorageHub.Domain": "[2.5.1, )"
         }
       }
     },

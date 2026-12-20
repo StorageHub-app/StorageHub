@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "已编辑的文件上传成功。",
   "statusConcurrencyRestartRequired": "并发设置已保存；请重启 StorageHub 以应用。",
   "statusConcurrencyPendingIdle": "并发设置已保存；待进行中的工作安全空闲后，代理程序将重启。",
+  "statusAgentSettingsAppliedLive": "已应用传输设置。正在运行的传输会继续；新的传输遵循新的限制。",
   "statusApplyingConcurrency": "正在将并发设置应用到后台代理程序…",
   "renameWorkspaceTitle": "重命名工作区",
   "renameWorkspaceAccept": "重命名",

@@ -29,7 +29,15 @@ public sealed class TransferQueueAgentSubsystem
     /// </summary>
     private readonly Action<Domain.Identifiers.ConnectionProfileId>? _onInterrupted;
     private readonly AdaptiveConcurrencyController _adaptiveConcurrency;
-    private readonly ConcurrentDictionary<Domain.Identifiers.ConnectionProfileId, SemaphoreSlim> _connectionSlots = new();
+
+    /// <summary>
+    /// Transfers running on each connection. Counted rather than held in a fixed-size semaphore so
+    /// the per-connection limit can change while they run: a lower one only keeps new transfers
+    /// from starting until the count has fallen under it. Taken only under the claim gate, given
+    /// back under this lock.
+    /// </summary>
+    private readonly Dictionary<Domain.Identifiers.ConnectionProfileId, int> _connectionSlots = new();
+    private int _perConnectionLimit;
     private readonly ConcurrentDictionary<Domain.Identifiers.TransferJobId, ActiveExecutionControl> _activeExecutions = new();
     private CancellationTokenSource? _lifetime;
     private Task[] _workers = [];
@@ -60,11 +68,13 @@ public sealed class TransferQueueAgentSubsystem
         _connector = connector ?? throw new ArgumentNullException(nameof(connector));
         _options = options ?? new TransferQueueWorkerOptions();
         _options.Validate();
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _adaptiveConcurrency = new AdaptiveConcurrencyController(
             _options.AdaptiveConcurrency,
             _options.MinimumConcurrency,
-            _options.MaximumConcurrency);
-        _timeProvider = timeProvider ?? TimeProvider.System;
+            _options.MaximumConcurrency,
+            _timeProvider);
+        _perConnectionLimit = _options.PerConnectionConcurrency;
         _ownerId = ownerId ?? $"storagehub-agent-{Guid.NewGuid():N}";
         if (string.IsNullOrWhiteSpace(_ownerId) || _ownerId.Length > 256 || _ownerId.Any(char.IsControl))
         {
@@ -83,6 +93,27 @@ public sealed class TransferQueueAgentSubsystem
     public int RecoveredInterruptedCount => Volatile.Read(ref _recoveredInterruptedCount);
 
     public int CurrentConcurrencyLimit => _adaptiveConcurrency.CurrentLimit;
+
+    public int MaximumConcurrencyLimit => _adaptiveConcurrency.MaximumLimit;
+
+    public int PerConnectionLimit => Volatile.Read(ref _perConnectionLimit);
+
+    /// <summary>
+    /// Takes new concurrency limits while the queue runs. Nothing running is stopped: the limits
+    /// decide only whether the next transfer may start, so a lower one takes effect as running
+    /// transfers finish, and a higher one at the workers' next look at the queue.
+    /// </summary>
+    public void ApplyConcurrency(TransferConcurrencyLimits limits)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        limits.Validate();
+        lock (_connectionSlots)
+        {
+            Volatile.Write(ref _perConnectionLimit, limits.PerConnection);
+        }
+
+        _adaptiveConcurrency.Reconfigure(limits.Adaptive, limits.Minimum, limits.Maximum);
+    }
 
     /// <summary>
     /// Requests cancellation of a currently streaming attempt. The durable transition remains
@@ -224,7 +255,9 @@ public sealed class TransferQueueAgentSubsystem
             }
 
             _lifetime = new CancellationTokenSource();
-            _workers = Enumerable.Range(0, _options.MaximumConcurrency)
+            // Every worker the largest limit could use, started now: one past the current limit
+            // only waits, so raising the limit later needs nothing more than the limit.
+            _workers = Enumerable.Range(0, AdaptiveConcurrencyController.AbsoluteMaximum)
                 .Select(index => Task.Run(() => WorkerLoopAsync(index, _lifetime.Token), CancellationToken.None))
                 .ToArray();
             _started = true;
@@ -287,6 +320,15 @@ public sealed class TransferQueueAgentSubsystem
             var recovered = await _store.RecoverInterruptedAsync(recoveryObservedAt, cancellationToken)
                 .ConfigureAwait(false);
             _ = Interlocked.Add(ref _recoveredInterruptedCount, recovered);
+            // The limit counts what runs, not which worker asks. Lowered while transfers run,
+            // a worker that finished could otherwise start another beside ones that have not, so
+            // nothing new starts until the running ones are under the limit. Counted under this
+            // gate, with the claim, so two workers cannot both see room for one.
+            if (Volatile.Read(ref _activeExecutionCount) >= _adaptiveConcurrency.CurrentLimit)
+            {
+                return false;
+            }
+
             // Recovery can wait behind durable-store work. A claim must start from a fresh
             // observation or a slow recovery could issue a lease that is already expired.
             var claimObservedAt = _timeProvider.GetUtcNow();
@@ -301,10 +343,10 @@ public sealed class TransferQueueAgentSubsystem
             {
                 // Never waits: the connections were checked above under the same gate, and
                 // nothing else takes a slot without it.
-                claimedSlots = await AcquireConnectionSlotsAsync(
+                claimedSlots = AcquireConnectionSlots(
                     claim.Job.Intent.Source.ProfileId,
-                    claim.Job.Intent.Destination.ProfileId,
-                    cancellationToken).ConfigureAwait(false);
+                    claim.Job.Intent.Destination.ProfileId);
+                _ = Interlocked.Increment(ref _activeExecutionCount);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -328,8 +370,6 @@ public sealed class TransferQueueAgentSubsystem
 
         await using var connectionLease = claimedSlots;
 
-        _ = Interlocked.Increment(ref _activeExecutionCount);
-        var startedAt = _timeProvider.GetTimestamp();
         var succeeded = false;
         try
         {
@@ -353,10 +393,9 @@ public sealed class TransferQueueAgentSubsystem
         }
         finally
         {
-            var elapsed = _timeProvider.GetElapsedTime(startedAt, _timeProvider.GetTimestamp());
             if (succeeded)
             {
-                _adaptiveConcurrency.ReportSuccess(claim.Job.Intent.ExpectedLength ?? 1, elapsed);
+                _adaptiveConcurrency.ReportSuccess(claim.Job.Intent.ExpectedLength ?? 0);
             }
             else if (!cancellationToken.IsCancellationRequested)
             {
@@ -389,7 +428,7 @@ public sealed class TransferQueueAgentSubsystem
 
         return Task.FromResult(SubsystemHealth.Healthy(string.Create(
             provider: null,
-            $"Transfer queue healthy; active={ActiveExecutionCount}, concurrency={CurrentConcurrencyLimit}/{_options.MaximumConcurrency}, completed={Interlocked.Read(ref _completed)}, failed={Interlocked.Read(ref _failed)}, retried={Interlocked.Read(ref _retried)}, interrupted={Interlocked.Read(ref _interrupted)}, cancelled={Interlocked.Read(ref _cancelled)}, lease-lost={Interlocked.Read(ref _leaseLosses)}, recovered={RecoveredInterruptedCount}.")));
+            $"Transfer queue healthy; active={ActiveExecutionCount}, concurrency={CurrentConcurrencyLimit}/{MaximumConcurrencyLimit}, per-connection={PerConnectionLimit}, completed={Interlocked.Read(ref _completed)}, failed={Interlocked.Read(ref _failed)}, retried={Interlocked.Read(ref _retried)}, interrupted={Interlocked.Read(ref _interrupted)}, cancelled={Interlocked.Read(ref _cancelled)}, lease-lost={Interlocked.Read(ref _leaseLosses)}, recovered={RecoveredInterruptedCount}.")));
     }
 
     public async ValueTask DisposeAsync()
@@ -401,12 +440,11 @@ public sealed class TransferQueueAgentSubsystem
 
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
         _disposed = true;
-        foreach (var slot in _connectionSlots.Values)
+        lock (_connectionSlots)
         {
-            slot.Dispose();
+            _connectionSlots.Clear();
         }
 
-        _connectionSlots.Clear();
         _lifecycleGate.Dispose();
         _claimGate.Dispose();
     }
@@ -456,43 +494,56 @@ public sealed class TransferQueueAgentSubsystem
     }
 
     /// <summary>The connections already running as many transfers as they are allowed.</summary>
-    private string[] FullConnections() =>
-    [
-        .. _connectionSlots
-            .Where(static slot => slot.Value.CurrentCount == 0)
-            .Select(static slot => slot.Key.ToString()),
-    ];
-
-    private async ValueTask<ConnectionSlotLease> AcquireConnectionSlotsAsync(
-        Domain.Identifiers.ConnectionProfileId source,
-        Domain.Identifiers.ConnectionProfileId destination,
-        CancellationToken cancellationToken)
+    private string[] FullConnections()
     {
-        var ids = source == destination
-            ? [source]
-            : new[] { source, destination }.OrderBy(static id => id.ToString(), StringComparer.Ordinal).ToArray();
-        var acquired = new List<SemaphoreSlim>(ids.Length);
-        try
+        lock (_connectionSlots)
+        {
+            var limit = _perConnectionLimit;
+            return
+            [
+                .. _connectionSlots
+                    .Where(slot => slot.Value >= limit)
+                    .Select(static slot => slot.Key.ToString()),
+            ];
+        }
+    }
+
+    /// <summary>
+    /// Counts the transfer against its connections. Never waits: the claim that chose it excluded
+    /// full connections under the same claim gate, and nothing else takes a slot without it.
+    /// </summary>
+    private ConnectionSlotLease AcquireConnectionSlots(
+        Domain.Identifiers.ConnectionProfileId source,
+        Domain.Identifiers.ConnectionProfileId destination)
+    {
+        Domain.Identifiers.ConnectionProfileId[] ids = source == destination ? [source] : [source, destination];
+        lock (_connectionSlots)
         {
             foreach (var id in ids)
             {
-                var slot = _connectionSlots.GetOrAdd(
-                    id,
-                    _ => new SemaphoreSlim(_options.PerConnectionConcurrency, _options.PerConnectionConcurrency));
-                await slot.WaitAsync(cancellationToken).ConfigureAwait(false);
-                acquired.Add(slot);
+                _connectionSlots[id] = _connectionSlots.GetValueOrDefault(id) + 1;
             }
-
-            return new ConnectionSlotLease(acquired);
         }
-        catch
-        {
-            foreach (var slot in acquired)
-            {
-                slot.Release();
-            }
 
-            throw;
+        return new ConnectionSlotLease(this, ids);
+    }
+
+    private void ReleaseConnectionSlots(IReadOnlyList<Domain.Identifiers.ConnectionProfileId> ids)
+    {
+        lock (_connectionSlots)
+        {
+            foreach (var id in ids)
+            {
+                var remaining = _connectionSlots.GetValueOrDefault(id) - 1;
+                if (remaining > 0)
+                {
+                    _connectionSlots[id] = remaining;
+                }
+                else
+                {
+                    _ = _connectionSlots.Remove(id);
+                }
+            }
         }
     }
 
@@ -1243,19 +1294,17 @@ public sealed class TransferQueueAgentSubsystem
         }
     }
 
-    private sealed class ConnectionSlotLease(IReadOnlyList<SemaphoreSlim> slots) : IAsyncDisposable
+    private sealed class ConnectionSlotLease(
+        TransferQueueAgentSubsystem owner,
+        IReadOnlyList<Domain.Identifiers.ConnectionProfileId> ids) : IAsyncDisposable
     {
-        private IReadOnlyList<SemaphoreSlim>? _slots = slots;
+        private IReadOnlyList<Domain.Identifiers.ConnectionProfileId>? _ids = ids;
 
         public ValueTask DisposeAsync()
         {
-            var held = Interlocked.Exchange(ref _slots, null);
-            if (held is not null)
+            if (Interlocked.Exchange(ref _ids, null) is { } held)
             {
-                foreach (var slot in held)
-                {
-                    slot.Release();
-                }
+                owner.ReleaseConnectionSlots(held);
             }
 
             return ValueTask.CompletedTask;

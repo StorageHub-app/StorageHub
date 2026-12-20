@@ -40,6 +40,7 @@
   "statusEditedFileUploaded": "संपादित फ़ाइल सफलतापूर्वक अपलोड हुई।",
   "statusConcurrencyRestartRequired": "समवर्तिता सेटिंग्स सहेजी गईं; उन्हें लागू करने के लिए StorageHub फिर शुरू करें।",
   "statusConcurrencyPendingIdle": "समवर्तिता सेटिंग्स सहेजी गईं; सक्रिय कार्य सुरक्षित रूप से निष्क्रिय होने पर एजेंट फिर शुरू होगा।",
+  "statusAgentSettingsAppliedLive": "स्थानांतरण सेटिंग्स लागू की गईं। चल रहे स्थानांतरण जारी रहते हैं; नए स्थानांतरण नई सीमाओं का पालन करते हैं।",
   "statusApplyingConcurrency": "बैकग्राउंड एजेंट पर समवर्तिता सेटिंग्स लागू की जा रही हैं…",
   "renameWorkspaceTitle": "वर्कस्पेस का नाम बदलें",
   "renameWorkspaceAccept": "नाम बदलें",

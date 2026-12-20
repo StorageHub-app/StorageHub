@@ -68,6 +68,18 @@
               <TextBlock Text="{Binding NextLabel}"/>
             </StackPanel>
           </Button>
+          <!-- How many transfers run at once: Auto follows Settings, a number overrides it. The
+               agent takes it while it runs, so nothing restarts and nothing running stops. -->
+          <TextBlock Classes="muted" Text="{Binding ConcurrencyLabel}"
+                     VerticalAlignment="Center" Margin="{StaticResource InlineGapLg}"
+                     ToolTip.Tip="{Binding ConcurrencyHint}"/>
+          <ComboBox Classes="dense" VerticalAlignment="Center"
+                    ItemsSource="{Binding ConcurrencyChoices}"
+                    SelectedIndex="{Binding SelectedConcurrencyChoice, Mode=TwoWay}"
+                    IsEnabled="{Binding CanChooseConcurrency}"
+                    ToolTip.Tip="{Binding ConcurrencyHint}"
+                    AutomationProperties.Name="{Binding ConcurrencyName}"
+                    Width="{StaticResource ToolbarNumberChoiceWidth}"/>
         </StackPanel>
         <!-- In the column that stretches, so a narrow window trims it rather than pushing it
              off the edge; and clear of the edge, where the last word used to be cut. -->
