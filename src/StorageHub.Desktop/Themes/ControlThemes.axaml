@@ -1146,6 +1146,113 @@
     <Setter Property="Margin" Value="{StaticResource PaddingSm}"/>
   </Style>
 
+  <!-- A transfer job's details window. The band across the top is the accent's tint, the badge
+       and the state's pill carry the tone, and the cards below are the shell's ordinary cards. -->
+  <Style Selector="Border.job-hero">
+    <Setter Property="Padding" Value="{StaticResource JobHeroPadding}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="{DynamicResource SurfaceMutedColor}" Offset="0"/>
+        <GradientStop Color="{DynamicResource SurfaceColor}" Offset="1"/>
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="Border.job-badge">
+    <Setter Property="Width" Value="{StaticResource JobBadgeSize}"/>
+    <Setter Property="Height" Value="{StaticResource JobBadgeSize}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource JobBadgeRadius}"/>
+    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+  </Style>
+  <Style Selector="Border.job-badge LucideIcon">
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}"/>
+  </Style>
+  <Style Selector="Border.job-badge.success">
+    <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+  </Style>
+  <Style Selector="Border.job-badge.danger">
+    <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+  </Style>
+  <Style Selector="Border.job-badge.warning">
+    <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill">
+    <Setter Property="Padding" Value="{StaticResource JobPillPadding}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource PillRadius}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.job-pill.active">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill.success">
+    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill.danger">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill.warning">
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Border.job-pill.active TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill.success TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill.danger TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+  </Style>
+  <Style Selector="Border.job-pill.warning TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.job-percent">
+    <Setter Property="FontSize" Value="{StaticResource JobPercentFontSize}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+  </Style>
+  <Style Selector="Ellipse.job-dot">
+    <Setter Property="Width" Value="{StaticResource JobDotSize}"/>
+    <Setter Property="Height" Value="{StaticResource JobDotSize}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Ellipse.job-dot.done">
+    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+  </Style>
+  <Style Selector="Ellipse.job-dot.running">
+    <Setter Property="Fill" Value="{DynamicResource PrimaryBrush}"/>
+  </Style>
+  <Style Selector="Ellipse.job-dot.failed">
+    <Setter Property="Fill" Value="{DynamicResource DangerBrush}"/>
+  </Style>
+  <Style Selector="Ellipse.job-dot.waiting">
+    <Setter Property="Fill" Value="{DynamicResource SurfaceMutedBrush}"/>
+    <Setter Property="Stroke" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="StrokeThickness" Value="1"/>
+  </Style>
+  <Style Selector="ProgressBar.job-thin">
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Height" Value="{StaticResource JobThinBarHeight}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource TransferBarRadius}"/>
+    <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+  </Style>
+  <Style Selector="ProgressBar.job-thin.job-bytes">
+    <Setter Property="Height" Value="{StaticResource JobBarHeight}"/>
+  </Style>
+
+  <!-- The layers glyph before a job's name in the queue, in the accent. -->
+  <Style Selector="LucideIcon.queue-job">
+    <Setter Property="Margin" Value="{StaticResource QueueJobIconMargin}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+  </Style>
+
   <!-- The X on a workspace tab: small, and pushed away from the title so it is not hit by accident. -->
   <Style Selector="Button.tab-close">
     <Setter Property="Padding" Value="{StaticResource TabClosePadding}"/>

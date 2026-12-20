@@ -1,0 +1,295 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:StorageHub.Desktop.Views"
+        x:Class="StorageHub.Desktop.Views.TransferJobWindow"
+        x:DataType="vm:TransferJobModel"
+        Title="{Binding Title}"
+        Width="{StaticResource JobWindowWidth}" Height="{StaticResource JobWindowHeight}"
+        MinWidth="{StaticResource JobWindowMinWidth}" MinHeight="{StaticResource JobWindowMinHeight}"
+        WindowStartupLocation="CenterOwner">
+
+  <!--
+    One job, read again every second while this is open: a band saying what it is and how it
+    stands; its two ends; one bar in parts for its files and the figures beside it; the last
+    minute's speed; and what is running, what it is made of, and what failed. Cancel and Retry act
+    on the whole job, as its row's menu does.
+  -->
+
+  <Border Classes="surface">
+    <DockPanel>
+
+      <!-- What the buttons did, or that the agent cannot be read, then the buttons. -->
+      <Border DockPanel.Dock="Bottom" Classes="toolbar" BorderThickness="0,1,0,0" Padding="{StaticResource PaddingLg}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource SpaceSm}">
+            <Button Content="{Binding RetryLabel}" Command="{Binding RetryCommand}"/>
+            <Button Classes="danger" Content="{Binding CancelLabel}" Command="{Binding CancelCommand}"/>
+            <Button Classes="primary" Content="{Binding CloseLabel}" Command="{Binding CloseCommand}" IsCancel="True"/>
+          </StackPanel>
+          <TextBlock Classes="caption" Text="{Binding Message}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+      </Border>
+
+      <!-- The band: the badge in the state's tone, the job's name, what it is doing, the state. -->
+      <Border DockPanel.Dock="Top" Classes="job-hero">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource SpaceLg}">
+          <Border Classes="job-badge"
+                  Classes.success="{Binding IsSuccess}"
+                  Classes.danger="{Binding IsDanger}"
+                  Classes.warning="{Binding IsWarning}">
+            <LucideIcon Kind="Layers" Size="{StaticResource IconSizeXl}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource SpaceXs}">
+            <TextBlock Classes="heading" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding Name}"/>
+            <TextBlock Classes="caption" Text="{Binding Subtitle}"/>
+          </StackPanel>
+          <Border Grid.Column="2" Classes="job-pill"
+                  Classes.active="{Binding IsActive}"
+                  Classes.success="{Binding IsSuccess}"
+                  Classes.danger="{Binding IsDanger}"
+                  Classes.warning="{Binding IsWarning}">
+            <TextBlock Text="{Binding StateText}"/>
+          </Border>
+        </Grid>
+      </Border>
+
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="{StaticResource PaddingLg}" Spacing="{StaticResource SpaceLg}">
+
+          <!-- From and to, side by side, with how many connections the job holds on each. -->
+          <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="{StaticResource SpaceMd}">
+            <Border Classes="card" DataContext="{Binding Source}" x:DataType="vm:JobEndpoint">
+              <StackPanel Spacing="{StaticResource SpaceXs}">
+                <TextBlock Classes="caption" Text="{Binding $parent[Window].((vm:TransferJobModel)DataContext).FromLabel}"/>
+                <TextBlock Classes="title" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Classes="caption" Text="{Binding Kind}" IsVisible="{Binding HasKind}"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Classes="muted" Text="{Binding Path}" ToolTip.Tip="{Binding Path}"
+                           TextTrimming="LeadingCharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}" Margin="{StaticResource GapAboveMd}">
+                  <LucideIcon Kind="Cable" Size="{StaticResource IconSizeSm}" Classes="primary"/>
+                  <TextBlock Classes="caption" Text="{Binding Busy}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <LucideIcon Grid.Column="1" Kind="ArrowRight" Size="{StaticResource IconSizeXl}"
+                        Classes="primary" VerticalAlignment="Center"/>
+            <Border Grid.Column="2" Classes="card" DataContext="{Binding Destination}" x:DataType="vm:JobEndpoint">
+              <StackPanel Spacing="{StaticResource SpaceXs}">
+                <TextBlock Classes="caption" Text="{Binding $parent[Window].((vm:TransferJobModel)DataContext).ToLabel}"/>
+                <TextBlock Classes="title" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Classes="caption" Text="{Binding Kind}" IsVisible="{Binding HasKind}"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Classes="muted" Text="{Binding Path}" ToolTip.Tip="{Binding Path}"
+                           TextTrimming="LeadingCharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}" Margin="{StaticResource GapAboveMd}">
+                  <LucideIcon Kind="Cable" Size="{StaticResource IconSizeSm}" Classes="primary"/>
+                  <TextBlock Classes="caption" Text="{Binding Busy}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <!-- How far: the percentage large, the bytes beside it, the files as one bar in parts
+               with its key under it, and the reading of the folders while it runs. -->
+          <Border Classes="card">
+            <StackPanel Spacing="{StaticResource SpaceMd}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Spacing="{StaticResource SpaceXs}">
+                  <TextBlock Classes="metric-value primary" Text="{Binding Speed}" HorizontalAlignment="Right"/>
+                  <TextBlock Classes="caption" Text="{Binding TimeLeftLine}" HorizontalAlignment="Right"
+                             IsVisible="{Binding HasTimeLeft}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceLg}">
+                  <TextBlock Classes="job-percent" Text="{Binding Percent}"/>
+                  <TextBlock Classes="muted" Text="{Binding BytesLine}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DockPanel>
+              <!-- The bytes, which the percentage is; then the files, by state, with their key. -->
+              <ProgressBar Classes="job-thin job-bytes" Minimum="0" Maximum="100" Value="{Binding BytesPercent}"/>
+              <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding FilesLabel}" Margin="{StaticResource GapAboveSm}"/>
+              <vm:SegmentedBar Height="{StaticResource JobThinBarHeight}" Shares="{Binding Shares}"/>
+              <WrapPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}" Margin="{StaticResource GapAfterXl}">
+                  <Ellipse Classes="job-dot done"/>
+                  <TextBlock Classes="caption" Text="{Binding LegendDone}"/>
+                  <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding LegendDoneCount}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}" Margin="{StaticResource GapAfterXl}">
+                  <Ellipse Classes="job-dot running"/>
+                  <TextBlock Classes="caption" Text="{Binding LegendRunning}"/>
+                  <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding LegendRunningCount}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}" Margin="{StaticResource GapAfterXl}">
+                  <Ellipse Classes="job-dot failed"/>
+                  <TextBlock Classes="caption" Text="{Binding LegendFailed}"/>
+                  <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding LegendFailedCount}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}">
+                  <Ellipse Classes="job-dot waiting"/>
+                  <TextBlock Classes="caption" Text="{Binding LegendWaiting}"/>
+                  <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding LegendWaitingCount}"/>
+                </StackPanel>
+              </WrapPanel>
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceMd}">
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsScanning}" Classes="job-thin"
+                             Width="{StaticResource JobScanBarWidth}" VerticalAlignment="Center"/>
+                <LucideIcon Kind="ScanSearch" Size="{StaticResource IconSizeSm}" Classes="primary"
+                            IsVisible="{Binding IsScanning}"/>
+                <LucideIcon Kind="CircleCheck" Size="{StaticResource IconSizeSm}" Classes="success"
+                            IsVisible="{Binding !IsScanning}"/>
+                <TextBlock Classes="caption" Text="{Binding ScanText}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- The figures, as the overview's cards: a rail in the tone down the left edge. -->
+          <UniformGrid Columns="5">
+            <Border Classes="metric" Margin="{StaticResource GapAfterMd}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Classes="metric-rail success"/>
+                <StackPanel Grid.Column="1" Margin="{StaticResource PaddingLg}">
+                  <TextBlock Classes="metric-value" Text="{Binding Files}"/>
+                  <TextBlock Classes="caption" Text="{Binding FilesLabel}"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Classes="metric" Margin="{StaticResource GapAfterMd}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Classes="metric-rail primary"/>
+                <StackPanel Grid.Column="1" Margin="{StaticResource PaddingLg}">
+                  <TextBlock Classes="metric-value" Text="{Binding Data}"/>
+                  <TextBlock Classes="caption" Text="{Binding DataLabel}"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Classes="metric" Margin="{StaticResource GapAfterMd}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Classes="metric-rail primary"/>
+                <StackPanel Grid.Column="1" Margin="{StaticResource PaddingLg}">
+                  <TextBlock Classes="metric-value" Text="{Binding TimeLeft}"/>
+                  <TextBlock Classes="caption" Text="{Binding TimeLeftLabel}"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Classes="metric" Margin="{StaticResource GapAfterMd}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Classes="metric-rail primary"/>
+                <StackPanel Grid.Column="1" Margin="{StaticResource PaddingLg}">
+                  <TextBlock Classes="metric-value" Text="{Binding ActiveConnections}"/>
+                  <TextBlock Classes="caption" Text="{Binding ConnectionsLabel}"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Classes="metric">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Classes="metric-rail" Classes.danger="{Binding HasFailures}"/>
+                <StackPanel Grid.Column="1" Margin="{StaticResource PaddingLg}">
+                  <TextBlock Classes="metric-value" Classes.danger="{Binding HasFailures}" Text="{Binding FailedCount}"/>
+                  <TextBlock Classes="caption" Text="{Binding FailedLabel}"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </UniformGrid>
+
+          <!-- The last minute's speed. -->
+          <Border Classes="card">
+            <StackPanel Spacing="{StaticResource SpaceSm}">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding PeakSpeed}"/>
+                <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding SpeedHistoryLabel}"/>
+              </DockPanel>
+              <vm:Sparkline Height="{StaticResource JobChartHeight}" Samples="{Binding SpeedHistory}"/>
+            </StackPanel>
+          </Border>
+
+          <!-- What is running now, what the job is made of, and what failed. -->
+          <TabControl MinHeight="{StaticResource JobListMinHeight}">
+            <TabItem Header="{Binding RunningTabHeader}">
+              <Panel>
+                <TextBlock Classes="muted" Text="{Binding NothingRunningText}" IsVisible="{Binding HasNoRunning}"
+                           Margin="{StaticResource PaddingLg}"/>
+                <ItemsControl ItemsSource="{Binding Running}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:JobFileLine">
+                      <Border Classes="card" Margin="{StaticResource GapBelowMd}" Padding="{StaticResource PaddingMd}">
+                        <StackPanel Spacing="{StaticResource SpaceXs}">
+                          <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Progress}"/>
+                            <LucideIcon DockPanel.Dock="Left" Kind="FileUp" Size="{StaticResource IconSizeSm}"
+                                        Classes="primary" Margin="{StaticResource GapAfterMd}"/>
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Path}"/>
+                          </DockPanel>
+                          <ProgressBar Classes="job-thin" Minimum="0" Maximum="100" Value="{Binding Percent}"
+                                       IsIndeterminate="{Binding !HasBar}"/>
+                          <TextBlock Classes="caption" Text="{Binding Path}" TextTrimming="LeadingCharacterEllipsis"/>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Panel>
+            </TabItem>
+            <TabItem Header="{Binding FoldersTabHeader}">
+              <ItemsControl ItemsSource="{Binding Folders}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:JobFolderLine">
+                    <Border Classes="card" Margin="{StaticResource GapBelowMd}" Padding="{StaticResource PaddingMd}">
+                      <StackPanel Spacing="{StaticResource SpaceXs}">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Classes="title" Text="{Binding Percent}"/>
+                          <LucideIcon DockPanel.Dock="Left" Kind="Folder" Classes="folder"
+                                      Size="{StaticResource IconSizeMd}" Margin="{StaticResource GapAfterMd}"
+                                      IsVisible="{Binding !IsLooseFiles}"/>
+                          <LucideIcon DockPanel.Dock="Left" Kind="Files" Classes="primary"
+                                      Size="{StaticResource IconSizeMd}" Margin="{StaticResource GapAfterMd}"
+                                      IsVisible="{Binding IsLooseFiles}"/>
+                          <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceMd}">
+                              <TextBlock Classes="caption" Text="{Binding Files}"/>
+                              <TextBlock Classes="caption" Text="{Binding Bytes}"/>
+                              <TextBlock Classes="caption danger" Text="{Binding Failed}" IsVisible="{Binding HasFailures}"/>
+                            </StackPanel>
+                          </StackPanel>
+                        </DockPanel>
+                        <vm:SegmentedBar Height="{StaticResource JobThinBarHeight}" Shares="{Binding Shares}"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </TabItem>
+            <TabItem Header="{Binding FailedTabHeader}">
+              <Panel>
+                <TextBlock Classes="muted" Text="{Binding NoFailuresText}" IsVisible="{Binding HasNoFailures}"
+                           Margin="{StaticResource PaddingLg}"/>
+                <ItemsControl ItemsSource="{Binding Failures}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:JobFileLine">
+                      <Border Classes="card" Margin="{StaticResource GapBelowMd}" Padding="{StaticResource PaddingMd}">
+                        <DockPanel>
+                          <LucideIcon DockPanel.Dock="Left" Kind="CircleX" Classes="danger"
+                                      Size="{StaticResource IconSizeMd}" Margin="{StaticResource GapAfterMd}" VerticalAlignment="Top"/>
+                          <StackPanel Spacing="{StaticResource SpaceXs}">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Classes="caption" Text="{Binding Path}" TextTrimming="LeadingCharacterEllipsis"/>
+                            <TextBlock Classes="caption danger" Text="{Binding Status}" TextWrapping="Wrap"/>
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Panel>
+            </TabItem>
+          </TabControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>

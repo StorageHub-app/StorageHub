@@ -268,6 +268,88 @@ internal sealed class TransferStrings : LocalizationModelBase
 
     public string DropQueued { get; set; } = "Queued";
 
+    /// <summary>The queue's row for the loose files of one drop or paste, beside its folders.</summary>
+    public string GroupLooseFiles { get; set; } = "Files";
+
+    /// <summary>A job's name when it holds more than it lists: "maps, sounds, models +4 more".</summary>
+    public string JobMoreFormat { get; set; } = "{0} +{1} more";
+
+    /// <summary>A job's Operation, while it runs and once it has: "Copying maps, sounds +2 more".</summary>
+    public string JobCopyingFormat { get; set; } = "Copying {0}";
+    public string JobCopiedFormat { get; set; } = "Copied {0}";
+    public string JobMovingFormat { get; set; } = "Moving {0}";
+    public string JobMovedFormat { get; set; } = "Moved {0}";
+
+    /// <summary>The Connections column: how many transfers of the row are running at once.</summary>
+    public string ColumnConnections { get; set; } = "Connections";
+    public string JobConnectionsFormat { get; set; } = "{0} active";
+
+    /// <summary>A job whose folders are still being read, before and after the first are found.</summary>
+    public string JobScanning { get; set; } = "Scanning...";
+    public string JobScanningFormat { get; set; } = "Scanning: {0} files, {1} folders found";
+
+    /// <summary>The job row's right-click menu.</summary>
+    public string JobShowDetails { get; set; } = "Show job details";
+    public string JobCancel { get; set; } = "Cancel job";
+    public string JobRetryFailed { get; set; } = "Retry failed files";
+
+    // A job's details window.
+    public string JobDetailsTitleFormat { get; set; } = "Job details - {0}";
+    public string JobSubtitleFormat { get; set; } = "{0} · last activity {1}";
+    public string JobFileCountFormat { get; set; } = "{0} files";
+    public string JobStateScanning { get; set; } = "Scanning";
+    public string JobStateRunning { get; set; } = "Running";
+    public string JobStateQueued { get; set; } = "Queued";
+    public string JobStatePaused { get; set; } = "Paused";
+    public string JobStateFailed { get; set; } = "Finished with failures";
+    public string JobStateCancelled { get; set; } = "Cancelled";
+    public string JobStateCompleted { get; set; } = "Completed";
+    public string JobFrom { get; set; } = "From";
+    public string JobTo { get; set; } = "To";
+    public string JobThisPc { get; set; } = "This PC";
+    public string JobLocalDisk { get; set; } = "Local disk";
+    public string JobProviderEndpointFormat { get; set; } = "{0} · {1}";
+    public string JobBytesFormat { get; set; } = "{0} of {1}";
+    public string JobOfFormat { get; set; } = "{0} / {1}";
+    public string JobMetricFiles { get; set; } = "Files";
+    public string JobMetricData { get; set; } = "Copied";
+    public string JobMetricSpeed { get; set; } = "Speed";
+    public string JobMetricTimeLeft { get; set; } = "Time left";
+    public string JobTimeLeftFormat { get; set; } = "{0} left";
+    public string JobMetricConnections { get; set; } = "Connections";
+    public string JobMetricFailed { get; set; } = "Failed";
+    public string JobLegendDone { get; set; } = "Done";
+    public string JobLegendRunning { get; set; } = "Running";
+    public string JobLegendFailed { get; set; } = "Failed";
+    public string JobLegendWaiting { get; set; } = "Waiting";
+    public string JobSpeedHistory { get; set; } = "Speed, last minute";
+    public string JobPeakFormat { get; set; } = "peak {0}";
+    public string JobScanCompleteFormat { get; set; } = "Scan complete: {0} files in the queue";
+    public string JobTabRunning { get; set; } = "Now transferring";
+    public string JobTabFolders { get; set; } = "Folders";
+    public string JobTabFailed { get; set; } = "Failed";
+    public string JobTabCountFormat { get; set; } = "{0} ({1})";
+    public string JobNothingRunning { get; set; } = "Nothing is transferring right now.";
+    public string JobNoFailures { get; set; } = "No files have failed.";
+    public string JobClose { get; set; } = "Close";
+    public string JobCancelledFormat { get; set; } = "Cancelling {0} files.";
+    public string JobRetriedFormat { get; set; } = "Retrying {0} files.";
+    public string JobActionFailed { get; set; } = "The agent did not take the action. Try again.";
+    public string JobAgentUnavailable { get; set; } = "The agent cannot be reached. Showing what it last said.";
+
+
+    /// <summary>A group's Progress: files finished out of all of them.</summary>
+    public string GroupProgressFormat { get; set; } = "{0} of {1} files";
+
+    public string GroupRunningFormat { get; set; } = "{0} running";
+    public string GroupQueuedFormat { get; set; } = "{0} queued";
+    public string GroupPausedFormat { get; set; } = "{0} paused";
+    public string GroupFailedFormat { get; set; } = "{0} failed";
+    public string GroupDoneFormat { get; set; } = "{0} done";
+    public string GroupCancelledFormat { get; set; } = "{0} cancelled";
+
+
+
     public string DropGathering { get; set; } = "Gathering folders and files...";
 
     public string DropGatheringFormat { get; set; } = "Gathering folders and files... {0} queued, {1} folders";

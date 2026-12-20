@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using StorageHub.Ipc;
@@ -45,7 +46,10 @@ public sealed class TransferQueueIpcCommandService : IAgentIpcCommandHandler
         TransferQueueIpcMessageTypes.RetryRequest or
         TransferQueueIpcMessageTypes.ReconcileRequest or
         TransferQueueIpcMessageTypes.ClearHistoryRequest or
-        TransferQueueIpcMessageTypes.PauseRequest;
+        TransferQueueIpcMessageTypes.PauseRequest or
+        TransferQueueIpcMessageTypes.GroupListRequest or
+        TransferQueueIpcMessageTypes.GroupMutationRequest or
+        TransferQueueIpcMessageTypes.GroupFoldersRequest;
 
     public ValueTask<AgentIpcCommandResponse> HandleAsync(
         IpcEnvelope request,
@@ -62,6 +66,9 @@ public sealed class TransferQueueIpcCommandService : IAgentIpcCommandHandler
             TransferQueueIpcMessageTypes.ReconcileRequest => ReconcileAsync(request, cancellationToken),
             TransferQueueIpcMessageTypes.ClearHistoryRequest => ClearHistoryAsync(request, cancellationToken),
             TransferQueueIpcMessageTypes.PauseRequest => PauseAsync(request, cancellationToken),
+            TransferQueueIpcMessageTypes.GroupListRequest => ListGroupsAsync(request, cancellationToken),
+            TransferQueueIpcMessageTypes.GroupMutationRequest => MutateGroupAsync(request, cancellationToken),
+            TransferQueueIpcMessageTypes.GroupFoldersRequest => ListGroupFoldersAsync(request, cancellationToken),
             _ => ValueTask.FromResult(AgentIpcCommandResponse.Error(
                 "ipc.message.unsupported",
                 "The requested IPC operation is not supported by this agent version."))
@@ -134,7 +141,12 @@ public sealed class TransferQueueIpcCommandService : IAgentIpcCommandHandler
                 request.ExpectedDestinationVersionId,
                 request.ExpectedDestinationEntityTag,
                 replaceExisting: request.ReplaceExisting,
-                unverified: request.Unverified);
+                unverified: request.Unverified)
+            {
+                Group = request.Group is { } group
+                    ? new TransferGroup(group.Id, group.Name, group.SourcePath, group.DestinationPath)
+                    : null,
+            };
         }
         catch (ArgumentException)
         {
@@ -200,7 +212,16 @@ public sealed class TransferQueueIpcCommandService : IAgentIpcCommandHandler
         try
         {
             var page = await _queries.ListAsync(
-                new TransferQueueQuery(request.States.Select(Map), request.PageSize, cursor),
+                new TransferQueueQuery(request.States.Select(Map), request.PageSize, cursor)
+                {
+                    Scope = request.Scope switch
+                    {
+                        TransferListScope.Ungrouped => TransferQueueScope.Ungrouped,
+                        TransferListScope.Group => TransferQueueScope.Group,
+                        _ => TransferQueueScope.All,
+                    },
+                    GroupId = request.GroupId,
+                },
                 cancellationToken).ConfigureAwait(false);
             if (page.Jobs.Count > request.PageSize)
             {
@@ -717,7 +738,198 @@ public sealed class TransferQueueIpcCommandService : IAgentIpcCommandHandler
             TransferStateMachine.CanTransition(job.State.State, TransferState.Cancelled),
             CanRetry(job.State.State) && job.ActiveLease is null,
             job.State.State is TransferState.Interrupted or TransferState.NeedsReconciliation,
-            _activeProgress?.TryGetLiveBytesPerSecond(job.Intent.TransferJobId));
+            _activeProgress?.TryGetLiveBytesPerSecond(job.Intent.TransferJobId),
+            job.Intent.Group?.Id);
+    }
+
+    private static readonly TransferState[] RunningStates =
+    [
+        TransferState.Preparing, TransferState.Connecting, TransferState.Transferring,
+        TransferState.Verifying, TransferState.Finalizing,
+    ];
+
+    /// <summary>The groups a tab has transfers of, each counted whole.</summary>
+    private async ValueTask<AgentIpcCommandResponse> ListGroupsAsync(
+        IpcEnvelope envelope,
+        CancellationToken cancellationToken)
+    {
+        var request = envelope.DeserializePayload<TransferGroupListRequest>();
+        var validation = ValidateRequest(request.ContractVersion, request.HasValidBounds);
+        if (validation is not null)
+        {
+            return validation;
+        }
+
+        try
+        {
+            var groups = await _queries.ListGroupsAsync(
+                [.. request.States.Select(Map)], request.MaximumGroups, cancellationToken).ConfigureAwait(false);
+            var summaries = new Contracts.Ipc.TransferGroupSummary[groups.Count];
+            for (var index = 0; index < groups.Count; index++)
+            {
+                var group = groups[index];
+                var completedBytes = group.CompletedBytes;
+                long? rate = null;
+
+                // What the running ones have copied so far, and how fast, from their live
+                // counters: without it the bar stood still until a whole file had finished.
+                if (_activeProgress is { } progress && RunningStates.Any(state => group.StateCounts.ContainsKey(state)))
+                {
+                    var running = await _queries.ListGroupMembersAsync(group.Group.Id, RunningStates, cancellationToken)
+                        .ConfigureAwait(false);
+                    foreach (var member in running)
+                    {
+                        completedBytes += progress.TryGetLiveProgressBytes(member.TransferJobId) ?? 0;
+                        if (progress.TryGetLiveBytesPerSecond(member.TransferJobId) is { } each)
+                            rate = (rate ?? 0) + each;
+                    }
+                }
+
+                summaries[index] = new Contracts.Ipc.TransferGroupSummary(
+                    new TransferQueueGroup(group.Group.Id, group.Group.Name, group.Group.SourcePath, group.Group.DestinationPath),
+                    Map(group.Operation),
+                    Guid.TryParse(group.SourceProfileId, out var source) ? source : Guid.Empty,
+                    Guid.TryParse(group.DestinationProfileId, out var destination) ? destination : Guid.Empty,
+                    group.StateCounts.ToDictionary(pair => Map(pair.Key), pair => pair.Value),
+                    group.ExpectedBytes,
+                    Math.Min(completedBytes, group.ExpectedBytes),
+                    group.UpdatedUtc,
+                    rate);
+            }
+
+            return AgentIpcCommandResponse.Create(
+                TransferQueueIpcMessageTypes.GroupListResponse,
+                new TransferGroupListResponse(TransferQueueIpcContract.CurrentVersion, summaries));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return AgentIpcCommandResponse.Create(
+                TransferQueueIpcMessageTypes.GroupListResponse,
+                new TransferGroupListResponse(TransferQueueIpcContract.CurrentVersion, [], UnavailableFailure()));
+        }
+    }
+
+    /// <summary>A job's transfers by the folder each came with, for its details window.</summary>
+    private async ValueTask<AgentIpcCommandResponse> ListGroupFoldersAsync(
+        IpcEnvelope envelope,
+        CancellationToken cancellationToken)
+    {
+        var request = envelope.DeserializePayload<TransferGroupFoldersRequest>();
+        var validation = ValidateRequest(request.ContractVersion, request.HasValidBounds);
+        if (validation is not null)
+        {
+            return validation;
+        }
+
+        try
+        {
+            var folders = await _queries.ListGroupFoldersAsync(request.GroupId, request.MaximumFolders, cancellationToken)
+                .ConfigureAwait(false);
+            return AgentIpcCommandResponse.Create(
+                TransferQueueIpcMessageTypes.GroupFoldersResponse,
+                new TransferGroupFoldersResponse(
+                    TransferQueueIpcContract.CurrentVersion,
+                    request.GroupId,
+                    [.. folders.Select(folder => new TransferGroupFolderSummary(
+                        folder.Name,
+                        folder.StateCounts.ToDictionary(pair => Map(pair.Key), pair => pair.Value),
+                        folder.ExpectedBytes,
+                        folder.CompletedBytes))]));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return AgentIpcCommandResponse.Create(
+                TransferQueueIpcMessageTypes.GroupFoldersResponse,
+                new TransferGroupFoldersResponse(TransferQueueIpcContract.CurrentVersion, request.GroupId, [], UnavailableFailure()));
+        }
+    }
+
+    // One action at a time per group: a second Cancel while the first is still working through
+    // fifty thousand transfers would only race it.
+    private readonly ConcurrentDictionary<Guid, byte> _groupActions = new();
+
+    /// <summary>
+    /// Cancels or retries every transfer of a group that can be, each exactly as Cancel or Retry on
+    /// its own row would, revision checks and all. A large group takes a while, so the answer says
+    /// how many were asked of and the work goes on behind it; the queue shows them change.
+    /// </summary>
+    private async ValueTask<AgentIpcCommandResponse> MutateGroupAsync(
+        IpcEnvelope envelope,
+        CancellationToken cancellationToken)
+    {
+        var request = envelope.DeserializePayload<TransferGroupMutationRequest>();
+        var validation = ValidateRequest(request.ContractVersion, request.HasValidBounds);
+        if (validation is not null)
+        {
+            return validation;
+        }
+
+        try
+        {
+            var states = request.Action == TransferGroupAction.Cancel
+                ? Enum.GetValues<TransferState>().Where(state => TransferStateMachine.CanTransition(state, TransferState.Cancelled))
+                : Enum.GetValues<TransferState>().Where(CanRetry);
+            var members = await _queries.ListGroupMembersAsync(request.GroupId, [.. states], cancellationToken)
+                .ConfigureAwait(false);
+            if (members.Count > 0)
+            {
+                if (_groupActions.TryAdd(request.GroupId, 0))
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try { await ApplyToMembersAsync(request.Action, members).ConfigureAwait(false); }
+                        finally { _groupActions.TryRemove(request.GroupId, out _); }
+                    }, CancellationToken.None);
+                }
+            }
+
+            return AgentIpcCommandResponse.Create(
+                TransferQueueIpcMessageTypes.GroupMutationResponse,
+                new TransferGroupMutationResponse(TransferQueueIpcContract.CurrentVersion, request.GroupId, members.Count));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return AgentIpcCommandResponse.Create(
+                TransferQueueIpcMessageTypes.GroupMutationResponse,
+                new TransferGroupMutationResponse(TransferQueueIpcContract.CurrentVersion, request.GroupId, 0, UnavailableFailure()));
+        }
+    }
+
+    private async Task ApplyToMembersAsync(TransferGroupAction action, IReadOnlyList<TransferGroupMember> members)
+    {
+        foreach (var member in members)
+        {
+            var id = member.TransferJobId.Value;
+            var envelope = action == TransferGroupAction.Cancel
+                ? IpcEnvelope.Create(TransferQueueIpcMessageTypes.CancelRequest, Guid.NewGuid(), 1,
+                    new TransferCancelRequest(TransferQueueIpcContract.CurrentVersion, id, member.Revision))
+                : IpcEnvelope.Create(TransferQueueIpcMessageTypes.RetryRequest, Guid.NewGuid(), 1,
+                    new TransferRetryRequest(TransferQueueIpcContract.CurrentVersion, id, member.Revision));
+            try
+            {
+                // A transfer that moved on since it was listed is refused on its revision and
+                // left as it is, as it would be from its own row.
+                _ = action == TransferGroupAction.Cancel
+                    ? await CancelAsync(envelope, CancellationToken.None).ConfigureAwait(false)
+                    : await RetryAsync(envelope, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // One that cannot be changed does not stop the rest.
+            }
+        }
     }
 
     private static bool TryCreateAddress(TransferQueueAddress wire, out StorageAddress address)

@@ -90,9 +90,13 @@ public sealed record ShellExportStatusResponse(
 public sealed record ExplorerDropBeginRequest(
     int ContractVersion,
     ShellExportSource[] Sources,
-    string DropToken)
+    string DropToken,
+    // What the queue calls the job the drop becomes, in the desktop's language. Its id is the
+    // drop's token, so the desktop's row for the reading and the job's row are one.
+    string? JobName = null)
 {
     public bool HasValidBounds => ContractVersion > 0 &&
+        ShellTransferIpcLimits.IsValidGroupName(JobName) &&
         Sources is { Length: > 0 and <= ShellTransferIpcLimits.MaximumPaths } &&
         Sources.All(source => source is not null && source.HasValidBounds) &&
         DropToken is { Length: 32 } && DropToken.All(Uri.IsHexDigit);
@@ -123,6 +127,10 @@ public static class ShellTransferIpcLimits
     public const int MaximumEntries = 10_000;
     public const int MaximumPathLength = 32_768;
     public const int MaximumReviewTokenLength = 128;
+
+    /// <summary>A group name the queue can show: absent, or short and printable.</summary>
+    public static bool IsValidGroupName(string? name) => name is null ||
+        !string.IsNullOrWhiteSpace(name) && name.Length <= TransferQueueGroup.MaximumNameLength && !name.Any(char.IsControl);
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<ShellImportDisposition>))]
@@ -154,10 +162,13 @@ public sealed record ShellImportCommitRequest(
     int ContractVersion,
     string ReviewToken,
     ShellImportDisposition Disposition,
-    bool Unverified = false)
+    bool Unverified = false,
+    // What the queue calls the job the drop becomes, in the desktop's language.
+    string? JobName = null)
 {
     public bool HasValidBounds => ContractVersion > 0 && Enum.IsDefined(Disposition) &&
-        !string.IsNullOrWhiteSpace(ReviewToken) && ReviewToken.Length <= ShellTransferIpcLimits.MaximumReviewTokenLength && !ReviewToken.Any(char.IsControl);
+        !string.IsNullOrWhiteSpace(ReviewToken) && ReviewToken.Length <= ShellTransferIpcLimits.MaximumReviewTokenLength && !ReviewToken.Any(char.IsControl) &&
+        ShellTransferIpcLimits.IsValidGroupName(JobName);
 }
 
 public sealed record ShellImportCommitResponse(

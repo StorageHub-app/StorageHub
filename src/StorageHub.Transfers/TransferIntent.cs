@@ -128,6 +128,12 @@ public sealed record TransferIntent
     /// </summary>
     public bool Unverified { get; }
 
+    /// <summary>
+    /// The dropped folder, or loose files of one drop, this transfer came with; null on its own.
+    /// Shown by the queue only: nothing about how the transfer runs depends on it.
+    /// </summary>
+    public TransferGroup? Group { get; init; }
+
     public TransferJobId TransferJobId { get; }
 
     public TransferOperationKind Operation { get; }

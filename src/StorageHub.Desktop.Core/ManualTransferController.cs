@@ -710,6 +710,7 @@ public sealed class ManualTransferController : IAsyncDisposable
         TransferQueueVerification verification = TransferQueueVerification.StrongHashWhenAvailable,
         int priority = 0,
         TransferConflictPolicy? conflicts = null,
+        TransferQueueGroup? job = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -737,7 +738,18 @@ public sealed class ManualTransferController : IAsyncDisposable
         }
 
         conflicts.Count(plan.Value.Skipped, plan.Value.Renamed);
-        var result = await EnqueuePlanAsync(plan.Value, cancellationToken).ConfigureAwait(false);
+
+        // Several files copied together are one job in the queue, as a folder is.
+        var planned = plan.Value;
+        if ((job ?? (planned.Requests.Count > 1 ? TransferJobs.For(source, destination) : null)) is { } chosen)
+        {
+            planned = new ManualTransferPlan(
+                [.. planned.Requests.Select(request => request with { Group = chosen })],
+                planned.Skipped,
+                planned.Renamed);
+        }
+
+        var result = await EnqueuePlanAsync(planned, cancellationToken).ConfigureAwait(false);
         return new ManualTransferEnqueueResult(result.Accepted, result.AmbiguousTransferIds, result.Failure)
         {
             Skipped = plan.Value.Skipped,

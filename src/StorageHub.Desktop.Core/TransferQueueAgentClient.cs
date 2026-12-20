@@ -16,6 +16,21 @@ public interface ITransferQueueAgentClient : IAsyncDisposable
         TransferListRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>The groups with a transfer in the requested states, each counted whole.</summary>
+    Task<TransferGroupListResponse> ListGroupsAsync(
+        TransferGroupListRequest request,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <summary>Cancels or retries every transfer of a group that can be.</summary>
+    Task<TransferGroupMutationResponse> MutateGroupAsync(
+        TransferGroupMutationRequest request,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <summary>A job's transfers by the folder each came with.</summary>
+    Task<TransferGroupFoldersResponse> ListGroupFoldersAsync(
+        TransferGroupFoldersRequest request,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     Task<TransferStatusResponse> GetStatusAsync(
         TransferStatusRequest request,
         CancellationToken cancellationToken = default);
@@ -132,6 +147,94 @@ public sealed class NamedPipeTransferQueueAgentClient : ITransferQueueAgentClien
             response => ValidateListResponse(request, response),
             cancellationToken);
     }
+
+    public Task<TransferGroupListResponse> ListGroupsAsync(
+        TransferGroupListRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ValidateRequest(request.ContractVersion, request.HasValidBounds, nameof(request));
+        return ExecuteAsync<TransferGroupListRequest, TransferGroupListResponse>(
+            TransferQueueIpcMessageTypes.GroupListRequest,
+            TransferQueueIpcMessageTypes.GroupListResponse,
+            request,
+            response =>
+            {
+                ValidateContract(response.ContractVersion);
+                if (response.Groups is null ||
+                    response.Groups.Length > request.MaximumGroups ||
+                    !IsValidFailure(response.Failure) ||
+                    response.Failure is not null && response.Groups.Length != 0 ||
+                    response.Groups.Any(static group => group is null || !IsValidGroup(group)) ||
+                    response.Groups.Select(static group => group.Group.Id).Distinct().Count() != response.Groups.Length)
+                {
+                    throw InvalidResponse();
+                }
+            },
+            cancellationToken);
+    }
+
+    public Task<TransferGroupMutationResponse> MutateGroupAsync(
+        TransferGroupMutationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ValidateRequest(request.ContractVersion, request.HasValidBounds, nameof(request));
+        return ExecuteAsync<TransferGroupMutationRequest, TransferGroupMutationResponse>(
+            TransferQueueIpcMessageTypes.GroupMutationRequest,
+            TransferQueueIpcMessageTypes.GroupMutationResponse,
+            request,
+            response =>
+            {
+                ValidateContract(response.ContractVersion);
+                if (response.GroupId != request.GroupId || response.Affected < 0 || !IsValidFailure(response.Failure))
+                {
+                    throw InvalidResponse();
+                }
+            },
+            cancellationToken);
+    }
+
+    public Task<TransferGroupFoldersResponse> ListGroupFoldersAsync(
+        TransferGroupFoldersRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ValidateRequest(request.ContractVersion, request.HasValidBounds, nameof(request));
+        return ExecuteAsync<TransferGroupFoldersRequest, TransferGroupFoldersResponse>(
+            TransferQueueIpcMessageTypes.GroupFoldersRequest,
+            TransferQueueIpcMessageTypes.GroupFoldersResponse,
+            request,
+            response =>
+            {
+                ValidateContract(response.ContractVersion);
+                if (response.GroupId != request.GroupId ||
+                    response.Folders is null ||
+                    response.Folders.Length > request.MaximumFolders ||
+                    !IsValidFailure(response.Failure) ||
+                    response.Folders.Any(static folder =>
+                        folder is null || folder.Name is null ||
+                        folder.Name.Length > TransferQueueIpcLimits.MaximumRelativePathLength ||
+                        folder.StateCounts is null ||
+                        !folder.StateCounts.All(static pair => Enum.IsDefined(pair.Key) && pair.Value >= 0) ||
+                        folder.ExpectedBytes < 0 ||
+                        folder.CompletedBytes < 0 || folder.CompletedBytes > folder.ExpectedBytes))
+                {
+                    throw InvalidResponse();
+                }
+            },
+            cancellationToken);
+    }
+
+    private static bool IsValidGroup(TransferGroupSummary value) =>
+        value.Group is not null && value.Group.HasValidBounds &&
+        Enum.IsDefined(value.Operation) &&
+        value.StateCounts is not null &&
+        value.StateCounts.All(static pair => Enum.IsDefined(pair.Key) && pair.Value >= 0) &&
+        value.ExpectedBytes >= 0 &&
+        value.CompletedBytes >= 0 && value.CompletedBytes <= value.ExpectedBytes &&
+        value.BytesPerSecond is null or >= 0 &&
+        value.UpdatedUtc.Offset == TimeSpan.Zero;
 
     public Task<TransferStatusResponse> GetStatusAsync(
         TransferStatusRequest request,
@@ -540,7 +643,9 @@ public sealed class NamedPipeTransferQueueAgentClient : ITransferQueueAgentClien
             response.Transfers.Any(transfer =>
                 transfer is null ||
                 !IsValidSummary(transfer) ||
-                !request.States.Contains(transfer.State)) ||
+                !request.States.Contains(transfer.State) ||
+                request.Scope == TransferListScope.Ungrouped && transfer.GroupId is not null ||
+                request.Scope == TransferListScope.Group && transfer.GroupId != request.GroupId) ||
             response.Transfers.Select(static transfer => transfer.TransferId).Distinct().Count() !=
                 response.Transfers.Length ||
             response.StateCounts is not null && response.StateCounts.Any(pair => !Enum.IsDefined(pair.Key) || pair.Value < 0) ||

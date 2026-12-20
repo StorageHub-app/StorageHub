@@ -44,14 +44,16 @@ public sealed class SqliteTransferJobStore : ITransferJobStore, ITransferQueueQu
                 transfer_job_id, source_profile_id, destination_profile_id,
                 source_path, destination_path, operation_kind, state, priority,
                 expected_size, created_utc, updated_utc, intent_json,
-                state_revision, attempt_number, owner_epoch
+                state_revision, attempt_number, owner_epoch,
+                group_id, group_name, group_source_path, group_destination_path
             )
             VALUES
             (
                 $jobId, $sourceProfile, $destinationProfile,
                 $sourcePath, $destinationPath, $operation, $state, $priority,
                 $expectedSize, $createdAt, $createdAt, $intentJson,
-                0, 0, 0
+                0, 0, 0,
+                $groupId, $groupName, $groupSource, $groupDestination
             )
             ON CONFLICT(transfer_job_id) DO NOTHING;
             """;
@@ -66,6 +68,11 @@ public sealed class SqliteTransferJobStore : ITransferJobStore, ITransferQueueQu
         command.Parameters.AddWithValue("$expectedSize", (object?)intent.ExpectedLength ?? DBNull.Value);
         command.Parameters.AddWithValue("$createdAt", FormatTimestamp(intent.CreatedAtUtc));
         command.Parameters.AddWithValue("$intentJson", intentJson);
+        var group = intent.Group;
+        command.Parameters.AddWithValue("$groupId", group is null ? DBNull.Value : group.Id.ToString("D"));
+        command.Parameters.AddWithValue("$groupName", (object?)group?.Name ?? DBNull.Value);
+        command.Parameters.AddWithValue("$groupSource", (object?)group?.SourcePath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$groupDestination", (object?)group?.DestinationPath ?? DBNull.Value);
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
@@ -105,6 +112,7 @@ public sealed class SqliteTransferJobStore : ITransferJobStore, ITransferQueueQu
             SELECT {JobProjection}
             FROM transfer_jobs
             WHERE state IN ({string.Join(", ", stateParameters)})
+              {ScopeFilter(command, query)}
               AND
               (
                   $cursorTime IS NULL
@@ -139,6 +147,215 @@ public sealed class SqliteTransferJobStore : ITransferJobStore, ITransferQueueQu
         }
 
         return new TransferQueuePage(jobs, continuation);
+    }
+
+    /// <summary>The list's group condition, with its parameter added to the command.</summary>
+    private static string ScopeFilter(SqliteCommand command, TransferQueueQuery query)
+    {
+        switch (query.Scope)
+        {
+            case TransferQueueScope.Ungrouped:
+                return "AND group_id IS NULL";
+            case TransferQueueScope.Group:
+                command.Parameters.AddWithValue(
+                    "$scopeGroup",
+                    (query.GroupId ?? throw new ArgumentException("A group list needs the group.", nameof(query))).ToString("D"));
+                return "AND group_id = $scopeGroup";
+            default:
+                return string.Empty;
+        }
+    }
+
+    public async ValueTask<IReadOnlyList<TransferGroupTotals>> ListGroupsAsync(
+        IReadOnlyCollection<TransferState> states,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(states);
+        if (states.Count == 0) return [];
+        if (limit is < 1 or > 1_000) throw new ArgumentOutOfRangeException(nameof(limit));
+        await using var connection = await _database.OpenReadConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        var stateParameters = AddStateParameters(command, states);
+
+        // The groups with something in these states, the latest first; then each of them whole,
+        // counted by state, so a folder on the Active tab can still say how much of it is done.
+        command.CommandText = $"""
+            WITH chosen AS
+            (
+                SELECT group_id, MAX(updated_utc) AS latest
+                FROM transfer_jobs
+                WHERE group_id IS NOT NULL AND state IN ({stateParameters})
+                GROUP BY group_id
+                ORDER BY latest DESC
+                LIMIT $limit
+            )
+            SELECT
+                jobs.group_id, MAX(jobs.group_name), MAX(jobs.group_source_path),
+                MAX(jobs.group_destination_path), MAX(jobs.source_profile_id),
+                MAX(jobs.destination_profile_id), MAX(jobs.operation_kind), jobs.state,
+                COUNT(*), SUM(COALESCE(jobs.expected_size, 0)), MAX(jobs.updated_utc), chosen.latest
+            FROM transfer_jobs AS jobs
+            JOIN chosen ON chosen.group_id = jobs.group_id
+            GROUP BY jobs.group_id, jobs.state
+            ORDER BY chosen.latest DESC, jobs.group_id;
+            """;
+        command.Parameters.AddWithValue("$limit", limit);
+        var groups = new List<TransferGroupTotals>();
+        TransferGroupTotals? current = null;
+        Dictionary<TransferState, int>? counts = null;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var groupId = Guid.Parse(reader.GetString(0));
+            if (current is null || current.Group.Id != groupId)
+            {
+                if (current is not null) groups.Add(current);
+                counts = [];
+                current = new TransferGroupTotals(
+                    new TransferGroup(groupId, reader.GetString(1), reader.GetString(2), reader.GetString(3)),
+                    ParseEnum<TransferOperationKind>(reader.GetString(6), "operation kind"),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    counts,
+                    0,
+                    0,
+                    ParseTimestamp(reader.GetString(11), "transition time"));
+            }
+
+            var state = ParseEnum<TransferState>(reader.GetString(7), "transfer state");
+            var count = reader.GetInt32(8);
+            var bytes = reader.GetInt64(9);
+            counts![state] = count;
+            current = current with
+            {
+                ExpectedBytes = current.ExpectedBytes + bytes,
+                CompletedBytes = current.CompletedBytes + (state == TransferState.Completed ? bytes : 0),
+            };
+        }
+
+        if (current is not null) groups.Add(current);
+        return groups;
+    }
+
+    public async ValueTask<IReadOnlyList<TransferGroupFolder>> ListGroupFoldersAsync(
+        Guid groupId,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        if (groupId == Guid.Empty) throw new ArgumentException("A group ID is required.", nameof(groupId));
+        if (limit is < 1 or > 1_000) throw new ArgumentOutOfRangeException(nameof(limit));
+        await using var connection = await _database.OpenReadConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+
+        // A file's folder is the first part of its path under the job's own folder. The job's
+        // folder is a remote path for a paste or an Explorer drop, which a member's path starts
+        // with, and a local root for a drop from Explorer, which its paths are already relative
+        // to. A file directly in it is one of the loose files, named by an empty string.
+        command.CommandText = """
+            WITH members AS
+            (
+                SELECT
+                    state,
+                    COALESCE(expected_size, 0) AS bytes,
+                    CASE
+                        WHEN TRIM(group_source_path, '/') <> ''
+                             AND SUBSTR(TRIM(source_path, '/'), 1, LENGTH(TRIM(group_source_path, '/')) + 1)
+                                 = TRIM(group_source_path, '/') || '/'
+                        THEN SUBSTR(TRIM(source_path, '/'), LENGTH(TRIM(group_source_path, '/')) + 2)
+                        ELSE TRIM(source_path, '/')
+                    END AS rest
+                FROM transfer_jobs
+                WHERE group_id = $groupId
+            ),
+            named AS
+            (
+                SELECT state, bytes,
+                    CASE WHEN INSTR(rest, '/') > 0 THEN SUBSTR(rest, 1, INSTR(rest, '/') - 1) ELSE '' END AS folder
+                FROM members
+            ),
+            chosen AS
+            (
+                SELECT folder, COUNT(*) AS total FROM named GROUP BY folder ORDER BY total DESC, folder LIMIT $limit
+            )
+            SELECT named.folder, named.state, COUNT(*), SUM(named.bytes), chosen.total
+            FROM named
+            JOIN chosen ON chosen.folder = named.folder
+            GROUP BY named.folder, named.state
+            ORDER BY chosen.total DESC, named.folder;
+            """;
+        command.Parameters.AddWithValue("$groupId", groupId.ToString("D"));
+        command.Parameters.AddWithValue("$limit", limit);
+        var folders = new List<TransferGroupFolder>();
+        TransferGroupFolder? current = null;
+        Dictionary<TransferState, int>? counts = null;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var name = reader.GetString(0);
+            if (current is null || !string.Equals(current.Name, name, StringComparison.Ordinal))
+            {
+                if (current is not null) folders.Add(current);
+                counts = [];
+                current = new TransferGroupFolder(name, counts, 0, 0);
+            }
+
+            var state = ParseEnum<TransferState>(reader.GetString(1), "transfer state");
+            var bytes = reader.GetInt64(3);
+            counts![state] = reader.GetInt32(2);
+            current = current with
+            {
+                ExpectedBytes = current.ExpectedBytes + bytes,
+                CompletedBytes = current.CompletedBytes + (state == TransferState.Completed ? bytes : 0),
+            };
+        }
+
+        if (current is not null) folders.Add(current);
+        return folders;
+    }
+
+    public async ValueTask<IReadOnlyList<TransferGroupMember>> ListGroupMembersAsync(
+        Guid groupId,
+        IReadOnlyCollection<TransferState> states,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(states);
+        if (groupId == Guid.Empty) throw new ArgumentException("A group ID is required.", nameof(groupId));
+        if (states.Count == 0) return [];
+        await using var connection = await _database.OpenReadConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        var stateParameters = AddStateParameters(command, states);
+        command.CommandText = $"""
+            SELECT transfer_job_id, state, state_revision
+            FROM transfer_jobs
+            WHERE group_id = $groupId AND state IN ({stateParameters})
+            ORDER BY created_utc, transfer_job_id;
+            """;
+        command.Parameters.AddWithValue("$groupId", groupId.ToString("D"));
+        var members = new List<TransferGroupMember>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            members.Add(new TransferGroupMember(
+                ParseJobId(reader.GetString(0)),
+                ParseEnum<TransferState>(reader.GetString(1), "transfer state"),
+                reader.GetInt64(2)));
+        }
+
+        return members;
+    }
+
+    private static string AddStateParameters(SqliteCommand command, IReadOnlyCollection<TransferState> states)
+    {
+        var names = new List<string>(states.Count);
+        foreach (var state in states.Distinct())
+        {
+            var name = $"$state{names.Count.ToString(CultureInfo.InvariantCulture)}";
+            command.Parameters.AddWithValue(name, FormatEnum(state));
+            names.Add(name);
+        }
+
+        return string.Join(", ", names);
     }
 
     public async ValueTask<IReadOnlyDictionary<TransferState, int>> CountByStateAsync(
@@ -224,21 +441,41 @@ public sealed class SqliteTransferJobStore : ITransferJobStore, ITransferQueueQu
                         last_error_summary = NULL
                     WHERE transfer_job_id =
                     (
-                        SELECT transfer_job_id
-                        FROM transfer_jobs
-                        WHERE
-                            claimed_by IS NULL
-                            {exclusion}
-                            AND
+                        -- The best of each kind of claimable row, then the best of those. Each
+                        -- branch walks ix_transfer_jobs_claimable in order and stops at its first
+                        -- row; one query with OR sorted every pending row on every claim, which
+                        -- took 50 ms at 50,000 queued and capped how fast transfers could start.
+                        SELECT transfer_job_id FROM
+                        (
+                            SELECT * FROM
                             (
-                                state = $pending
-                                OR
-                                (
-                                    state = $retrying
+                                SELECT transfer_job_id, priority, created_utc FROM transfer_jobs
+                                WHERE claimed_by IS NULL {exclusion}
+                                    AND state = $pending AND retry_not_before_utc IS NULL
+                                ORDER BY priority DESC, created_utc, transfer_job_id
+                                LIMIT 1
+                            )
+                            UNION ALL
+                            SELECT * FROM
+                            (
+                                SELECT transfer_job_id, priority, created_utc FROM transfer_jobs
+                                WHERE claimed_by IS NULL {exclusion}
+                                    AND state = $pending AND retry_not_before_utc IS NOT NULL
+                                ORDER BY priority DESC, created_utc, transfer_job_id
+                                LIMIT 1
+                            )
+                            UNION ALL
+                            SELECT * FROM
+                            (
+                                SELECT transfer_job_id, priority, created_utc FROM transfer_jobs
+                                WHERE claimed_by IS NULL {exclusion}
+                                    AND state = $retrying
                                     AND retry_not_before_utc IS NOT NULL
                                     AND retry_not_before_utc <= $observedAt
-                                )
+                                ORDER BY priority DESC, created_utc, transfer_job_id
+                                LIMIT 1
                             )
+                        )
                         ORDER BY priority DESC, created_utc, transfer_job_id
                         LIMIT 1
                     )
@@ -883,6 +1120,18 @@ public sealed class SqliteTransferJobStore : ITransferJobStore, ITransferQueueQu
         }
 
         ValidateDenormalizedIntent(reader, intent);
+        if (!reader.IsDBNull(22))
+        {
+            intent = intent with
+            {
+                Group = new TransferGroup(
+                    Guid.Parse(reader.GetString(22)),
+                    reader.GetString(23),
+                    reader.GetString(24),
+                    reader.GetString(25)),
+            };
+        }
+
         return new DurableTransferJob(intent, snapshot, priority, retryAt, lease, error);
     }
 
@@ -1374,7 +1623,8 @@ public sealed class SqliteTransferJobStore : ITransferJobStore, ITransferQueueQu
         priority, retry_not_before_utc, created_utc, updated_utc, status_code,
         owner_epoch, claimed_by, claim_acquired_utc, claim_expires_utc,
         last_error_code, last_error_summary, source_profile_id, destination_profile_id,
-        source_path, destination_path, operation_kind, expected_size
+        source_path, destination_path, operation_kind, expected_size,
+        group_id, group_name, group_source_path, group_destination_path
         """;
 
     private sealed record TransferIntentDocument(

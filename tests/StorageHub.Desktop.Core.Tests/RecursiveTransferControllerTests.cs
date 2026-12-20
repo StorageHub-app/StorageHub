@@ -179,6 +179,7 @@ public sealed class RecursiveTransferControllerTests
             TransferQueueOperation.Copy,
             progress: null,
             conflicts,
+            jobId: null,
             stop: default,
             CancellationToken.None);
 
@@ -241,6 +242,7 @@ public sealed class RecursiveTransferControllerTests
             TransferQueueOperation.Copy,
             progress: null,
             conflicts,
+            jobId: null,
             stop: default,
             CancellationToken.None);
 
@@ -275,6 +277,7 @@ public sealed class RecursiveTransferControllerTests
             TransferQueueOperation.Copy,
             progress: null,
             new TransferConflictPolicy(static (_, _) => Task.FromResult<TransferConflictChoice?>(null)),
+            jobId: null,
             stop: default,
             CancellationToken.None);
 

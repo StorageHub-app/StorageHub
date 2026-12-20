@@ -1,3 +1,4 @@
+using StorageHub.Contracts.Ipc;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -292,6 +293,43 @@ public class ShellStatusTests
         current.ExpectedAgentVersion = "2.0.0";
         current.Observe(Running(transfers: 0, syncRuns: 0) with { AgentVersion = "2.0.0" });
         Assert.Equal(0, other.Restarts);
+    }
+
+    /// <summary>
+    /// Every agent that comes up is handed the saved settings once: the installed agent cannot find
+    /// the desktop's settings file and starts on its defaults, two transfers a connection.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task EachAgentThatComesUpIsHandedTheSavedSettingsOnce()
+    {
+        var model = ShellPreview.CreateOnWorkspace();
+        var handed = new List<AgentLiveSettings>();
+        model.AgentSettingsClient = () => new RecordingSettingsClient(handed);
+        var first = Guid.NewGuid();
+
+        model.Observe(Running(transfers: 0, syncRuns: 0) with { State = AgentConnectionState.Disconnected, AgentInstanceId = first });
+        model.Observe(Running(transfers: 3, syncRuns: 0) with { AgentInstanceId = first });
+        model.Observe(Running(transfers: 3, syncRuns: 0) with { AgentInstanceId = first });
+        await RunJobsUntil(() => handed.Count >= 1);
+        Assert.Single(handed);
+
+        // Restarted, by an update or by somebody: a new agent, so the settings go again.
+        model.Observe(Running(transfers: 0, syncRuns: 0) with { AgentInstanceId = Guid.NewGuid() });
+        await RunJobsUntil(() => handed.Count >= 2);
+        Assert.Equal(2, handed.Count);
+    }
+
+    private sealed class RecordingSettingsClient(List<AgentLiveSettings> handed) : IAgentSettingsAgentClient
+    {
+        public Task<AgentSettingsApplyResponse> ApplyAsync(AgentLiveSettings settings, CancellationToken cancellationToken = default)
+        {
+            handed.Add(settings);
+            return Task.FromResult(new AgentSettingsApplyResponse(AgentSettingsIpcContract.CurrentVersion,
+                settings.AdaptiveConcurrency, settings.MinimumConcurrency, settings.MaximumTransferConcurrency,
+                settings.PerConnectionConcurrency, settings.MaximumSyncConcurrency, settings.MaximumSyncConcurrency, true));
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private static AgentMonitorStatus Running(int transfers, int syncRuns) =>

@@ -1370,6 +1370,32 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
     /// </summary>
     internal Func<IAgentSettingsAgentClient>? AgentSettingsClient { get; set; }
 
+    /// <summary>The agent last handed the settings as it came up.</summary>
+    private Guid _settingsHandedTo;
+
+    /// <summary>
+    /// The saved settings, handed to an agent that has just come up, quietly: nothing was changed,
+    /// so the status bar has nothing to say, and nothing is restarted. A pipe that fails is tried
+    /// again at the next status poll; an agent too old to take them is left alone.
+    /// </summary>
+    private async Task HandSettingsToNewAgentAsync(Guid agentInstanceId)
+    {
+        if (ShellPreview.ReadPreferences() is not { } saved || AgentSettingsClient is not { } connect) return;
+        try
+        {
+            await using var client = connect();
+            _ = await client.ApplyAsync(saved.ToAgentLiveSettings()).ConfigureAwait(true);
+        }
+        catch (NotSupportedException)
+        {
+        }
+        catch (Exception error) when (error is IOException or TimeoutException or InvalidDataException or
+            UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or ArgumentException)
+        {
+            if (_settingsHandedTo == agentInstanceId) _settingsHandedTo = Guid.Empty;
+        }
+    }
+
     private async Task ApplyAgentSettingsLiveAsync()
     {
         var saved = ShellPreview.ReadPreferences();
@@ -1791,6 +1817,17 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
             _ = RestartStaleAgentAsync(status);
         }
 
+        // Every agent that comes up is handed the settings, not only one running when they change.
+        // An installed agent keeps its data under ProgramData and finds no desktop settings file
+        // there, so it starts on its defaults -- two transfers a connection -- and stayed on them
+        // after every restart and update until somebody happened to change a setting.
+        if (status.State == AgentConnectionState.Connected && status.AgentInstanceId != Guid.Empty &&
+            status.AgentInstanceId != _settingsHandedTo)
+        {
+            _settingsHandedTo = status.AgentInstanceId;
+            _ = HandSettingsToNewAgentAsync(status.AgentInstanceId);
+        }
+
         if (_agentRestartPending && status.ActiveTransfers + status.ActiveSyncRuns == 0)
         {
             AgentSettingsRestart = RestartAgentForSettingsAsync();
@@ -2010,6 +2047,7 @@ internal static class ShellPreview
         // short ids until the next poll. A rename shows as the Connection Manager closes, too.
         shell = model;
         queue.ConnectionName = model.Sidebar.NameOf;
+        queue.ConnectionCard = model.Sidebar.CardOf;
         model.Sidebar.Answered = () => _ = queue.RefreshAsync(background: true);
 
         // The Welcome page. Live, it asks the agent itself, as 1.x's did; its buttons go where the

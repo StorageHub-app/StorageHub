@@ -51,6 +51,20 @@ public sealed class TransferQueueAgentSubsystem
     private long _leaseLosses;
     private int _recoveredInterruptedCount;
     private int _activeExecutionCount;
+
+    // Bumped whenever a connection slot frees or the limits change: the two things that can make
+    // a connection that was full claimable again.
+    private long _slotEpoch;
+
+    // When a claim last found nothing with full connections left out, and the slot epoch then.
+    // Read and written under the claim gate.
+    private (long Epoch, DateTimeOffset At)? _fruitlessClaim;
+
+    /// <summary>
+    /// How long a claim that found nothing for the connections with room is trusted. Work queued
+    /// for another connection meanwhile waits at most this long to start.
+    /// </summary>
+    private static readonly TimeSpan FruitlessClaimLifetime = TimeSpan.FromSeconds(2);
     private bool _initialized;
     private bool _started;
     private bool _disposed;
@@ -111,6 +125,8 @@ public sealed class TransferQueueAgentSubsystem
         {
             Volatile.Write(ref _perConnectionLimit, limits.PerConnection);
         }
+
+        _ = Interlocked.Increment(ref _slotEpoch);
 
         _adaptiveConcurrency.Reconfigure(limits.Adaptive, limits.Minimum, limits.Maximum);
     }
@@ -332,12 +348,27 @@ public sealed class TransferQueueAgentSubsystem
             // Recovery can wait behind durable-store work. A claim must start from a fresh
             // observation or a slow recovery could issue a lease that is already expired.
             var claimObservedAt = _timeProvider.GetUtcNow();
+            var excluded = FullConnections();
+            var epoch = Interlocked.Read(ref _slotEpoch);
+
+            // With a connection full, the pending rows for it all have to be read past to find
+            // none for anyone else -- 45 ms at 50,000 queued -- and every idle worker asked again
+            // each second, one at a time through this gate, so a slot that freed waited behind
+            // them. Nothing for anybody else a moment ago, and no slot freed since, is still
+            // nothing.
+            if (excluded.Length > 0 && _fruitlessClaim is { } fruitless && fruitless.Epoch == epoch &&
+                claimObservedAt - fruitless.At < FruitlessClaimLifetime)
+            {
+                return false;
+            }
+
             claim = await _store.TryClaimNextAsync(
                 new TransferClaimRequest(_ownerId, claimObservedAt, _options.LeaseDuration)
                 {
-                    ExcludedProfileIds = FullConnections(),
+                    ExcludedProfileIds = excluded,
                 },
                 cancellationToken).ConfigureAwait(false);
+            _fruitlessClaim = claim is null && excluded.Length > 0 ? (epoch, claimObservedAt) : null;
             Volatile.Write(ref _lastInfrastructureFailure, null);
             if (claim is not null)
             {
@@ -530,6 +561,7 @@ public sealed class TransferQueueAgentSubsystem
 
     private void ReleaseConnectionSlots(IReadOnlyList<Domain.Identifiers.ConnectionProfileId> ids)
     {
+        _ = Interlocked.Increment(ref _slotEpoch);
         lock (_connectionSlots)
         {
             foreach (var id in ids)

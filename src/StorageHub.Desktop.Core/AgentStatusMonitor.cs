@@ -11,7 +11,8 @@ public sealed record AgentMonitorStatus(
     int ActiveSyncRuns,
     string Detail,
     DateTimeOffset ObservedAtUtc,
-    string? AgentVersion = null);
+    string? AgentVersion = null,
+    Guid AgentInstanceId = default);
 
 public sealed class AgentMonitorStatusEventArgs(AgentMonitorStatus status) : EventArgs
 {
@@ -177,6 +178,7 @@ public sealed class AgentStatusMonitor : IAsyncDisposable
             snapshot.ActiveSyncRuns,
             snapshot.Detail ?? string.Empty,
             snapshot.ObservedAtUtc,
-            snapshot.AgentVersion);
+            snapshot.AgentVersion,
+            snapshot.AgentInstanceId);
     }
 }

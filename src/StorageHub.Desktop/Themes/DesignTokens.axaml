@@ -176,6 +176,7 @@
   <Thickness x:Key="GapAroundLg">0,12</Thickness>
   <Thickness x:Key="GapAfterSm">0,0,4,0</Thickness>
   <Thickness x:Key="GapAfterMd">0,0,8,0</Thickness>
+  <Thickness x:Key="GapAfterXl">0,0,16,0</Thickness>
   <!-- Off the scale, as those screens were laid out: a dialog's heading or footer block and the
        body between them, a little more than SpaceMd apart. -->
   <Thickness x:Key="BlockGapAbove">0,10,0,0</Thickness>
@@ -437,6 +438,8 @@
   <!-- A transfer's progress bar inside its cell: rounded a little, and inset from the row's edges. -->
   <CornerRadius x:Key="TransferBarRadius">3</CornerRadius>
   <Thickness x:Key="ProgressCellMargin">0,3</Thickness>
+  <!-- The layers glyph before a job's name in the queue, a step clear of it. -->
+  <Thickness x:Key="QueueJobIconMargin">0,0,6,0</Thickness>
   <!-- The queue's message at the end of its toolbar, clear of the buttons and the window's edge. -->
   <Thickness x:Key="QueueMessageMargin">12,0,8,0</Thickness>
 
@@ -591,9 +594,10 @@
   <GridLength x:Key="SyncTaskBehaviorColumnWidth">180</GridLength>
   <GridLength x:Key="SyncTaskStateColumnWidth">180</GridLength>
   <GridLength x:Key="LastSyncStateColumnWidth">240</GridLength>
-  <GridLength x:Key="QueueOperationColumnWidth">140</GridLength>
-  <GridLength x:Key="QueueProgressColumnWidth">160</GridLength>
-  <GridLength x:Key="QueueAttemptColumnWidth">90</GridLength>
+  <GridLength x:Key="QueueOperationColumnWidth">*</GridLength>
+  <GridLength x:Key="QueueProgressColumnWidth">220</GridLength>
+  <GridLength x:Key="QueueConnectionsColumnWidth">100</GridLength>
+  <GridLength x:Key="QueueAttemptColumnWidth">80</GridLength>
 
   <!--
     Window sizes: each window's opening size and the smallest it can be made. A window sized to its
@@ -686,6 +690,23 @@
   <sys:Double x:Key="SyncProfileEditorWindowMinHeight">600</sys:Double>
   <sys:Double x:Key="AboutWindowWidth">500</sys:Double>
   <sys:Double x:Key="AgentControlWindowWidth">520</sys:Double>
+  <!-- A transfer job's details window: wide enough for both ends side by side, tall enough for
+       the figures and a list under them; its big percentage, its bars, its chart and its badge. -->
+  <sys:Double x:Key="JobWindowWidth">860</sys:Double>
+  <sys:Double x:Key="JobWindowHeight">800</sys:Double>
+  <sys:Double x:Key="JobWindowMinWidth">640</sys:Double>
+  <sys:Double x:Key="JobWindowMinHeight">560</sys:Double>
+  <sys:Double x:Key="JobPercentFontSize">40</sys:Double>
+  <sys:Double x:Key="JobBarHeight">14</sys:Double>
+  <sys:Double x:Key="JobThinBarHeight">6</sys:Double>
+  <sys:Double x:Key="JobChartHeight">72</sys:Double>
+  <sys:Double x:Key="JobBadgeSize">46</sys:Double>
+  <sys:Double x:Key="JobDotSize">9</sys:Double>
+  <sys:Double x:Key="JobListMinHeight">240</sys:Double>
+  <sys:Double x:Key="JobScanBarWidth">140</sys:Double>
+  <CornerRadius x:Key="JobBadgeRadius">12</CornerRadius>
+  <Thickness x:Key="JobPillPadding">10,3</Thickness>
+  <Thickness x:Key="JobHeroPadding">20,16</Thickness>
   <sys:Double x:Key="AgentHostModeWindowWidth">580</sys:Double>
   <sys:Double x:Key="IconPickerWindowWidth">420</sys:Double>
   <sys:Double x:Key="KeyStoreImportWindowWidth">560</sys:Double>

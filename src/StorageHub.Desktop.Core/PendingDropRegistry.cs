@@ -46,6 +46,12 @@ public sealed record PendingDropEntry(
     public bool IsTerminal => State is PendingDropState.Cancelled or PendingDropState.Queued
         or PendingDropState.Failed;
 
+    /// <summary>
+    /// The job this drop fills: its token, which is a job's id written as 32 hex digits. The
+    /// queue shows the drop and its job as one row once the job has transfers.
+    /// </summary>
+    public Guid? JobId => Guid.TryParseExact(Token, "N", out var id) ? id : null;
+
     public string Describe() => State switch
     {
         PendingDropState.AwaitingDestination => Ui.Transfer.DropWaitingForDestination,
@@ -337,7 +343,10 @@ internal sealed class PendingGathering : IDisposable
     /// The row's name in the registry. A bare id, so the log's Item column shows eight hex digits
     /// as it does for a transfer; 1.x put "gather:" in front, and the column read "gather:3".
     /// </summary>
-    internal string Token { get; } = Guid.NewGuid().ToString("N");
+    internal string Token => JobId.ToString("N");
+
+    /// <summary>The job the reading fills, which the queue shows as the same row.</summary>
+    internal Guid JobId { get; } = Guid.NewGuid();
 
     /// <summary>Cancelled when somebody stops the reading from the queue.</summary>
     internal CancellationToken Stopped => _stop.Token;

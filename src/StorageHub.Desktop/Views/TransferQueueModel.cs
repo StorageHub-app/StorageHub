@@ -31,6 +31,8 @@ internal sealed class TransferRow : INotifyPropertyChanged
     private bool _canRetry;
     private bool _needsReconciliation;
     private double? _progressFraction;
+    private string _connections = string.Empty;
+    private Guid? _memberOf;
 
     /// <param name="connectionName">
     /// A saved connection's name by its id, for Source and Destination; see
@@ -54,7 +56,34 @@ internal sealed class TransferRow : INotifyPropertyChanged
         Update(drop);
     }
 
+    /// <summary>
+    /// One paste, copy or drop as a job: a single row for all of its transfers, counted by state,
+    /// with one bar for the whole. Its details window lists what is inside it.
+    /// </summary>
+    /// <param name="scan">The folders still being read for it, while they are.</param>
+    internal TransferRow(TransferGroupSummary group, Func<Guid, string?>? connectionName, PendingDropEntry? scan = null)
+    {
+        Id = group.Group.Id;
+        IsGroup = true;
+        Update(group, connectionName, scan);
+    }
+
     public Guid Id { get; }
+
+    /// <summary>Whether this row stands for a job of many transfers rather than one.</summary>
+    public bool IsGroup { get; }
+
+    /// <summary>The job a transfer belongs to; null for one queued on its own.</summary>
+    internal Guid? MemberOf => _memberOf;
+
+    /// <summary>What the agent last said about the job, for its details window.</summary>
+    internal TransferGroupSummary? Job { get; private set; }
+
+    /// <summary>The reading of the job's folders while it runs, for its row and its details.</summary>
+    internal PendingDropEntry? Scan { get; private set; }
+
+    /// <summary>How many transfers of the row are running now, each on a connection of its own.</summary>
+    public string Connections => _connections;
 
     /// <summary>The registry's name for a folder being read, or null for a transfer.</summary>
     internal string? DropToken { get; }
@@ -109,7 +138,7 @@ internal sealed class TransferRow : INotifyPropertyChanged
     public bool IsComplete => ProgressFraction >= 1;
 
     /// <summary>A finished transfer, which is what history is and all that can be cleared.</summary>
-    public bool IsHistory => _state is
+    public bool IsHistory => !IsGroup && _state is
         TransferQueueState.Completed or TransferQueueState.Cancelled or TransferQueueState.Failed;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -125,6 +154,14 @@ internal sealed class TransferRow : INotifyPropertyChanged
     /// </remarks>
     internal void Update(TransferQueueSummary transfer, Func<Guid, string?>? connectionName = null)
     {
+        Set(ref _memberOf, transfer.GroupId, nameof(MemberOf));
+        Set(
+            ref _connections,
+            TransferQueueModel.RunningStates.Contains(transfer.State)
+                ? Ui.Format(Ui.Transfer.JobConnectionsFormat, 1.ToString("N0", CultureInfo.CurrentCulture))
+                : string.Empty,
+            nameof(Connections));
+
         Set(ref _revision, transfer.Revision, nameof(Revision));
         Set(ref _state, transfer.State, nameof(State));
         Set(ref _updated, transfer.UpdatedUtc, nameof(Updated));
@@ -149,6 +186,112 @@ internal sealed class TransferRow : INotifyPropertyChanged
             Raise(nameof(ProgressPercent));
             Raise(nameof(IsComplete));
         }
+    }
+
+    /// <summary>Takes what the agent now says about a job as a whole.</summary>
+    /// <remarks>
+    /// Its Operation names what it is doing to what ("Copying maps, sounds +2 more"); Progress
+    /// counts the files finished and draws one bar for the bytes of all of them; Connections says
+    /// how many run at once; Status says how many are in each state, leaving out the states none
+    /// are in, and that its folders are still being read while they are.
+    /// </remarks>
+    internal void Update(TransferGroupSummary group, Func<Guid, string?>? connectionName, PendingDropEntry? scan = null)
+    {
+        Job = group;
+        Scan = scan is { State: PendingDropState.Gathering } ? scan : null;
+        var counts = group.StateCounts;
+        int Count(params TransferQueueState[] states) =>
+            states.Sum(state => counts.TryGetValue(state, out var value) ? value : 0);
+        var total = counts.Values.Sum();
+        var running = Count(TransferQueueState.Preparing, TransferQueueState.Connecting, TransferQueueState.Transferring,
+            TransferQueueState.Verifying, TransferQueueState.Finalizing, TransferQueueState.CleanupPending);
+        var queued = Count(TransferQueueState.Pending, TransferQueueState.Retrying);
+        var paused = Count(TransferQueueState.Paused);
+        var failed = Count(TransferQueueState.Failed, TransferQueueState.Interrupted, TransferQueueState.NeedsReconciliation,
+            TransferQueueState.RestartRequired, TransferQueueState.BlockedCredential, TransferQueueState.BlockedTrust);
+        var done = Count(TransferQueueState.Completed);
+        var cancelled = Count(TransferQueueState.Cancelled);
+
+        Set(ref _state, running > 0 ? TransferQueueState.Transferring
+            : queued > 0 ? TransferQueueState.Pending
+            : failed > 0 ? TransferQueueState.Failed
+            : TransferQueueState.Completed, nameof(State));
+        Set(ref _updated, group.UpdatedUtc, nameof(Updated));
+        var finished = running + queued + paused == 0 && Scan is null;
+        Set(
+            ref _operation,
+            Ui.Format(
+                group.Operation == TransferQueueOperation.Move
+                    ? finished ? Ui.Transfer.JobMovedFormat : Ui.Transfer.JobMovingFormat
+                    : finished ? Ui.Transfer.JobCopiedFormat : Ui.Transfer.JobCopyingFormat,
+                group.Group.Name),
+            nameof(Operation));
+        Set(
+            ref _source,
+            TransferQueueModel.DescribeEndpoint(group.SourceConnectionId, group.Group.SourcePath, connectionName),
+            nameof(Source));
+        Set(
+            ref _destination,
+            TransferQueueModel.DescribeEndpoint(group.DestinationConnectionId, group.Group.DestinationPath, connectionName),
+            nameof(Destination));
+
+        double fraction = done == total && total > 0 ? 1
+            : group.ExpectedBytes > 0 ? Math.Clamp((double)group.CompletedBytes / group.ExpectedBytes, 0, 1)
+            : total > 0 ? (double)done / total
+            : 0;
+        var progress = Ui.Format(
+            Ui.Transfer.GroupProgressFormat,
+            done.ToString("N0", CultureInfo.CurrentCulture),
+            total.ToString("N0", CultureInfo.CurrentCulture));
+        progress += string.Create(CultureInfo.CurrentCulture, $" · {fraction * 100:0}%");
+        if (group.BytesPerSecond is > 0 and var rate)
+        {
+            progress += " · " + Ui.Format(Ui.Shell.StatusTransferRateFormat, UiFormatting.FormatBytes(rate));
+        }
+
+        Set(ref _progress, progress, nameof(Progress));
+        Set(ref _attempt, string.Empty, nameof(Attempt));
+        Set(
+            ref _connections,
+            running > 0 ? Ui.Format(Ui.Transfer.JobConnectionsFormat, running.ToString("N0", CultureInfo.CurrentCulture)) : string.Empty,
+            nameof(Connections));
+
+        var parts = new List<string>(7);
+        if (Scan is { } reading)
+        {
+            parts.Add(reading.FilesFound == 0 && reading.FoldersFound == 0
+                ? Ui.Transfer.JobScanning
+                : Ui.Format(
+                    Ui.Transfer.JobScanningFormat,
+                    reading.FilesFound.ToString("N0", CultureInfo.CurrentCulture),
+                    reading.FoldersFound.ToString("N0", CultureInfo.CurrentCulture)));
+        }
+
+        void Part(int count, string format)
+        {
+            if (count > 0) parts.Add(Ui.Format(format, count.ToString("N0", CultureInfo.CurrentCulture)));
+        }
+
+        Part(running, Ui.Transfer.GroupRunningFormat);
+        Part(queued, Ui.Transfer.GroupQueuedFormat);
+        Part(paused, Ui.Transfer.GroupPausedFormat);
+        Part(failed, Ui.Transfer.GroupFailedFormat);
+        Part(done, Ui.Transfer.GroupDoneFormat);
+        Part(cancelled, Ui.Transfer.GroupCancelledFormat);
+        Set(ref _status, string.Join(" · ", parts), nameof(Status));
+
+        Set(ref _canCancel, running + queued + paused > 0 || Scan is not null, nameof(CanCancel));
+        Set(ref _canRetry, Count(TransferQueueState.Paused, TransferQueueState.Failed, TransferQueueState.RestartRequired,
+            TransferQueueState.BlockedCredential, TransferQueueState.BlockedTrust) > 0, nameof(CanRetry));
+        Set(ref _needsReconciliation, false, nameof(NeedsReconciliation));
+        if (Set(ref _progressFraction, fraction, nameof(ProgressFraction)))
+        {
+            Raise(nameof(HasProgressBar));
+            Raise(nameof(ProgressPercent));
+            Raise(nameof(IsComplete));
+        }
+
+        Raise(nameof(Job));
     }
 
     /// <summary>Takes what the registry now says about a folder being read.</summary>
@@ -301,6 +444,28 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
     /// <summary>A refresh asked for while another was in flight, to be run when it is done.</summary>
     private bool _again;
 
+    /// <summary>The states a transfer is running in, holding a connection of its own.</summary>
+    internal static readonly IReadOnlySet<TransferQueueState> RunningStates = new HashSet<TransferQueueState>
+    {
+        TransferQueueState.Preparing,
+        TransferQueueState.Connecting,
+        TransferQueueState.Transferring,
+        TransferQueueState.Verifying,
+        TransferQueueState.Finalizing,
+        TransferQueueState.CleanupPending,
+    };
+
+    /// <summary>
+    /// An agent from before groups: it refused the request, so the queue lists every transfer on
+    /// its own, as it always did.
+    /// </summary>
+    private bool _groupsUnsupported;
+
+    /// <summary>What one poll read: the transfers on their own, and the jobs.</summary>
+    private sealed record QueueRead(
+        TransferListResponse Response,
+        IReadOnlyList<TransferGroupSummary> Groups);
+
     /// <summary>
     /// How many actions are sending their requests one after another: a Cancel, Retry or Apply on
     /// the chosen rows, a queue-wide Pause, Resume or Start, a Clear. The polls stand aside while
@@ -407,6 +572,9 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
             _ => _ = CancelAndClearAsync(),
             _ => SelectedRows.Any(CanCancelAndClear));
         ClearAllHistoryCommand = new RelayCommand(_ => _ = ClearAllHistoryAsync());
+        ShowJobDetailsCommand = new RelayCommand(
+            parameter => ShowJobDetails(parameter as TransferRow ?? Selected),
+            parameter => (parameter as TransferRow ?? Selected) is { IsGroup: true });
     }
 
     public ObservableCollection<TransferQueueTab> Tabs { get; }
@@ -445,6 +613,9 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
     /// </summary>
     internal Func<Guid, string?>? ConnectionName { get; set; }
 
+    /// <summary>A saved connection's card by its id, for a job's details; null when not saved.</summary>
+    internal Func<Guid, ConnectionCardModel?>? ConnectionCard { get; set; }
+
     /// <summary>
     /// Folders being read for a transfer, shown on the Active tab and in the log until their
     /// files are queued, and stopped by Cancel, as 1.x's were. Optional: the queue shows the
@@ -469,6 +640,14 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
     public static string ColumnProgress => Ui.Transfer.ColumnProgress;
 
     public static string ColumnAttempt => Ui.Transfer.ColumnAttempt;
+
+    public static string ColumnConnections => Ui.Transfer.ColumnConnections;
+
+    internal static string JobShowDetailsLabel => Ui.Transfer.JobShowDetails;
+
+    internal static string JobCancelLabel => Ui.Transfer.JobCancel;
+
+    internal static string JobRetryFailedLabel => Ui.Transfer.JobRetryFailed;
 
     public static string ColumnStatus => Ui.Transfer.ColumnStatus;
 
@@ -617,6 +796,42 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
 
     /// <summary>Clears the finished transfers among the selected rows.</summary>
     public ICommand ClearSelectedCommand { get; }
+
+    /// <summary>Opens the details of the chosen job.</summary>
+    public ICommand ShowJobDetailsCommand { get; }
+
+    /// <summary>Asks the view to open a job's details window. Raised on the UI thread.</summary>
+    internal event EventHandler<TransferRow>? JobDetailsRequested;
+
+    /// <summary>Opens a job's details; anything that is not a job is left alone.</summary>
+    internal void ShowJobDetails(TransferRow? row)
+    {
+        if (row is { IsGroup: true }) JobDetailsRequested?.Invoke(this, row);
+    }
+
+    /// <summary>The agent the queue reads, for a job's details window to read from as well.</summary>
+    internal ITransferQueueAgentClient OpenClient() => _connect();
+
+    /// <summary>The job's row as the queue last read it, or null once it has left the tab.</summary>
+    internal TransferRow? FindJob(Guid id) => Rows.FirstOrDefault(row => row.IsGroup && row.Id == id);
+
+    /// <summary>Cancels or retries a whole job, as its row's menu does.</summary>
+    internal async Task<int?> MutateJobAsync(Guid id, TransferGroupAction action)
+    {
+        try
+        {
+            var client = _client ??= _connect();
+            var response = await client.MutateGroupAsync(
+                new TransferGroupMutationRequest(TransferQueueIpcContract.CurrentVersion, id, action),
+                _lifetime.Token).ConfigureAwait(true);
+            _ = RefreshAsync();
+            return response.Failure is null ? response.Affected : null;
+        }
+        catch (Exception error) when (IsUnavailable(error) || IsRefusal(error) || error is NotSupportedException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Cancels the unfinished transfers among the selected rows, then clears them.</summary>
     public ICommand CancelAndClearCommand { get; }
@@ -805,11 +1020,31 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
         _lifetime.Dispose();
     }
 
-    private async Task<TransferListResponse?> ListAsync(IReadOnlyList<TransferQueueState> states)
+    private async Task<QueueRead?> ListAsync(IReadOnlyList<TransferQueueState> states)
     {
         try
         {
             _client ??= _connect();
+
+            // The groups first: with them, the list below is of the transfers on their own, and a
+            // folder of fifty thousand files is one row rather than four pages of its files.
+            IReadOnlyList<TransferGroupSummary> groups = [];
+            if (!_groupsUnsupported)
+            {
+                try
+                {
+                    var listed = await _client.ListGroupsAsync(
+                        new TransferGroupListRequest(TransferQueueIpcContract.CurrentVersion, [.. states]),
+                        _lifetime.Token).ConfigureAwait(true);
+                    if (listed.Failure is null) groups = listed.Groups;
+                }
+                catch (Exception error) when (error is NotSupportedException or InvalidDataException)
+                {
+                    _groupsUnsupported = true;
+                }
+            }
+
+            var scope = _groupsUnsupported ? TransferListScope.All : TransferListScope.Ungrouped;
 
             // A page at a time, as the contract allows, up to MaximumRows from where the rows
             // shown begin. This asked for 100 in one page against a limit of 50, which the client
@@ -820,7 +1055,8 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
                     TransferQueueIpcContract.CurrentVersion,
                     [.. states],
                     PageSize: TransferQueueIpcLimits.MaximumPageSize,
-                    ContinuationToken: _pageStart),
+                    ContinuationToken: _pageStart,
+                    Scope: scope),
                 _lifetime.Token).ConfigureAwait(true);
             var rows = new List<TransferQueueSummary>(response.Transfers);
             while (response.Failure is null &&
@@ -832,13 +1068,14 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
                         TransferQueueIpcContract.CurrentVersion,
                         [.. states],
                         PageSize: TransferQueueIpcLimits.MaximumPageSize,
-                        ContinuationToken: next),
+                        ContinuationToken: next,
+                        Scope: scope),
                     _lifetime.Token).ConfigureAwait(true);
                 rows.AddRange(response.Transfers);
             }
 
             _readFailureLogged = false;
-            return response with { Transfers = [.. rows] };
+            return new QueueRead(response with { Transfers = [.. rows] }, groups);
         }
         catch (Exception error) when (IsRefusal(error))
         {
@@ -1039,14 +1276,15 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
         }
     }
 
-    private void Apply(TransferListResponse response, TransferQueueTab tab)
+    private void Apply(QueueRead read, TransferQueueTab tab)
     {
+        var response = read.Response;
         if (response.StateCounts is { } known) SettleHandedOverDrops(known);
 
         _updating = true;
         try
         {
-            Update(response.Transfers, DropsFor(tab));
+            Update(response.Transfers, DropsFor(tab), read.Groups);
         }
         finally
         {
@@ -1074,8 +1312,10 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
             _notice = null;
         }
 
-        // Transfers are counted, and a folder being read is not one, as 1.x counted them.
-        var transfers = Rows.Count(static row => !row.IsPendingDrop);
+        // Transfers are counted, and a folder being read is not one, as 1.x counted them. A
+        // group counts as the transfers it has on this tab, open or not.
+        var transfers = response.Transfers.Length + read.Groups.Sum(group =>
+            tab.States.Sum(state => group.StateCounts.TryGetValue(state, out var count) ? count : 0));
         Message = transfers > 0
             ? _notice ?? Ui.Format(Ui.Transfer.TransferCountFormat, transfers)
             : response.Failure?.Message ?? _notice ?? EmptyMessage(tab);
@@ -1108,36 +1348,73 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
     /// last left it, on the first read after they come back. The folders being read go first,
     /// matched by their own ids the same way.
     /// </remarks>
-    private void Update(IReadOnlyList<TransferQueueSummary> transfers, IReadOnlyList<PendingDropEntry> drops)
+    private void Update(
+        IReadOnlyList<TransferQueueSummary> transfers,
+        IReadOnlyList<PendingDropEntry> drops,
+        IReadOnlyList<TransferGroupSummary>? groups = null)
     {
-        var listed = transfers.DistinctBy(static transfer => transfer.TransferId).ToArray();
-        var ids = listed.Select(static transfer => transfer.TransferId)
-            .Concat(drops.Select(TransferRow.IdFor))
-            .ToHashSet();
+        // In order: the folders being read that have no job yet, then the jobs, then the
+        // transfers on their own. A reading whose job has transfers is that job's row: it says
+        // there that it is still reading, rather than standing beside it as a second row.
+        groups ??= [];
+        var jobs = groups.Select(static group => group.Group.Id).ToHashSet();
+        var scans = drops
+            .Where(static drop => drop.JobId is not null)
+            .GroupBy(static drop => drop.JobId!.Value)
+            .ToDictionary(static each => each.Key, static each => each.First());
+        var entries = new List<(Guid Id, int Kind, Func<TransferRow> Create, Action<TransferRow> Refresh)>();
+        foreach (var drop in drops.Where(drop => drop.JobId is not { } job || !jobs.Contains(job)))
+        {
+            entries.Add((TransferRow.IdFor(drop), 0, () => new TransferRow(drop), row => row.Update(drop)));
+        }
+
+        foreach (var group in groups)
+        {
+            var scan = scans.GetValueOrDefault(group.Group.Id);
+            entries.Add((
+                group.Group.Id,
+                1,
+                () => new TransferRow(group, ConnectionName, scan),
+                row => row.Update(group, ConnectionName, scan)));
+        }
+
+        foreach (var transfer in transfers)
+        {
+            entries.Add((transfer.TransferId, 2, () => new TransferRow(transfer, ConnectionName), row => row.Update(transfer, ConnectionName)));
+        }
+
+        var ordered = entries.DistinctBy(static entry => entry.Id).ToArray();
+        var ids = ordered.Select(static entry => entry.Id).ToHashSet();
         var chosen = SelectedRows.Select(static row => row.Id).ToHashSet();
         if (_restore is { } restore) chosen.UnionWith(restore);
         _restore = null;
 
+        // A row whose id is now something else -- the reading that became its job -- is
+        // replaced rather than updated as the other kind.
+        var kinds = ordered.ToDictionary(static entry => entry.Id, static entry => entry.Kind);
         for (var index = Rows.Count - 1; index >= 0; index--)
         {
-            if (!ids.Contains(Rows[index].Id)) Rows.RemoveAt(index);
+            var row = Rows[index];
+            if (!kinds.TryGetValue(row.Id, out var kind) ||
+                kind != (row.IsPendingDrop ? 0 : row.IsGroup ? 1 : 2))
+            {
+                Rows.RemoveAt(index);
+            }
         }
 
         var shown = Rows.ToDictionary(static row => row.Id);
-        for (var index = 0; index < drops.Count + listed.Length; index++)
+        for (var index = 0; index < ordered.Length; index++)
         {
-            var drop = index < drops.Count ? drops[index] : null;
-            var transfer = drop is null ? listed[index - drops.Count] : null;
-            if (shown.TryGetValue(transfer?.TransferId ?? TransferRow.IdFor(drop!), out var row))
+            var entry = ordered[index];
+            if (shown.TryGetValue(entry.Id, out var row))
             {
                 var at = Rows.IndexOf(row);
                 if (at != index) Rows.Move(at, index);
-                if (transfer is not null) row.Update(transfer, ConnectionName);
-                else row.Update(drop!);
+                entry.Refresh(row);
             }
             else
             {
-                Rows.Insert(index, transfer is not null ? new TransferRow(transfer, ConnectionName) : new TransferRow(drop!));
+                Rows.Insert(index, entry.Create());
             }
         }
 
@@ -1262,8 +1539,16 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
         // and the polls go on while the requests go out one by one, so a revision read after the
         // first request could be one the person never saw, and a decision about a state the
         // transfer has since left would be applied rather than refused.
+        // A group's row acts on all of its transfers, in the agent, which works through them
+        // however many there are; a transfer chosen under it as well is left to that.
+        Guid[] groupTargets = mutation == Mutation.Reconcile
+            ? []
+            : [.. SelectedRows
+                .Where(row => row.IsGroup && (mutation == Mutation.Cancel ? row.CanCancel : row.CanRetry))
+                .Select(static row => row.Id)];
         var targets = SelectedRows
-            .Where(static row => !row.IsPendingDrop)
+            .Where(static row => !row.IsPendingDrop && !row.IsGroup)
+            .Where(row => row.MemberOf is not { } group || !groupTargets.Contains(group))
             .Where(row => mutation switch
             {
                 Mutation.Cancel => row.CanCancel,
@@ -1273,7 +1558,7 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
             .OrderBy(static row => row.Updated)
             .Select(static row => (row.Id, row.Revision))
             .ToArray();
-        if (targets.Length == 0) return;
+        if (targets.Length == 0 && groupTargets.Length == 0) return;
 
         var action = ReconcileAction;
 
@@ -1284,6 +1569,23 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
         try
         {
             var client = _client ??= _connect();
+            foreach (var group in groupTargets)
+            {
+                if (mutation == Mutation.Cancel && Rows.FirstOrDefault(row => row.Id == group)?.Scan is { } reading)
+                {
+                    _pendingDrops?.RequestCancel(reading.Token);
+                }
+
+                var response = await client.MutateGroupAsync(
+                    new TransferGroupMutationRequest(
+                        TransferQueueIpcContract.CurrentVersion,
+                        group,
+                        mutation == Mutation.Cancel ? TransferGroupAction.Cancel : TransferGroupAction.Retry),
+                    _lifetime.Token).ConfigureAwait(true);
+                if (response.Failure is null) applied += response.Affected;
+                else refused++;
+            }
+
             foreach (var (id, revision) in targets)
             {
                 var response = mutation switch
@@ -1506,7 +1808,7 @@ internal sealed class TransferQueueModel : INotifyPropertyChanged, IAsyncDisposa
 
     /// <summary>An unfinished transfer that can be settled so that it can be cleared.</summary>
     private static bool CanCancelAndClear(TransferRow row) =>
-        !row.IsPendingDrop && !row.IsHistory && row.CanCancel;
+        !row.IsPendingDrop && !row.IsGroup && !row.IsHistory && row.CanCancel;
 
     /// <summary>
     /// Cancels the unfinished transfers in the selection, then clears them.

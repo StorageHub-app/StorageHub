@@ -296,7 +296,8 @@ public sealed class ActivityLogViewTests
         Assert.Equal(
             [
                 Ui.Transfer.ColumnOperation, Ui.Transfer.ColumnSource, Ui.Transfer.ColumnDestination,
-                Ui.Transfer.ColumnProgress, Ui.Transfer.ColumnAttempt, Ui.Transfer.ColumnStatus
+                Ui.Transfer.ColumnProgress, Ui.Transfer.ColumnConnections, Ui.Transfer.ColumnAttempt,
+                Ui.Transfer.ColumnStatus
             ],
             table.Columns.Select(column => column.Header as string));
     }

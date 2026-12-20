@@ -80,6 +80,73 @@ public class TransferQueueModelTests
     }
 
     /// <summary>
+    /// A paste of folders is one job: one row for all of its files, which takes over from the row
+    /// for the reading once the first files are queued and goes on saying it is reading. Cancel on
+    /// it cancels the whole job in the agent and stops the reading. Its details read the agent
+    /// themselves: the files done of all of them, what is running, and the reading.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task AJobIsOneRowThatTakesOverItsReadingAndOpensToItsDetails()
+    {
+        var job = Guid.NewGuid();
+        var drops = new PendingDropRegistry();
+        drops.Begin(job.ToString("N"), "maps", 2);
+        drops.MarkGathering(job.ToString("N"), "/backup", 394, 4);
+        var stopped = new List<string>();
+        drops.CancelRequested += (_, token) => stopped.Add(token);
+
+        var agent = new FakeQueueAgent();
+        var alone = Summary(TransferQueueState.Transferring);
+        agent.Transfers.Add(alone);
+        for (var index = 0; index < 3; index++)
+        {
+            agent.Transfers.Add(Summary(TransferQueueState.Transferring) with { GroupId = job });
+        }
+
+        agent.Groups =
+        [
+            new TransferGroupSummary(
+                new TransferQueueGroup(job, "maps, sounds", "gameservers/fastdl", "/backup"),
+                TransferQueueOperation.Copy,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                new() { [TransferQueueState.Completed] = 2, [TransferQueueState.Transferring] = 3, [TransferQueueState.Pending] = 5 },
+                ExpectedBytes: 10_000,
+                CompletedBytes: 2_500,
+                DateTimeOffset.UtcNow,
+                BytesPerSecond: 1_000),
+        ];
+        await using var queue = new TransferQueueModel(() => agent) { PendingDrops = drops };
+        await queue.RefreshAsync();
+
+        // The job, which is also the reading, and the transfer on its own; not the job's files.
+        Assert.Equal(2, queue.Rows.Count);
+        var row = queue.Rows[0];
+        Assert.True(row.IsGroup);
+        Assert.Equal(job, row.Id);
+        Assert.Equal(Ui.Format(Ui.Transfer.JobCopyingFormat, "maps, sounds"), row.Operation);
+        Assert.Equal(Ui.Format(Ui.Transfer.JobConnectionsFormat, "3"), row.Connections);
+        Assert.StartsWith(Ui.Format(Ui.Transfer.JobScanningFormat, "394", "4"), row.Status, StringComparison.Ordinal);
+        Assert.Equal(alone.TransferId, queue.Rows[1].Id);
+
+        var details = new TransferJobModel(queue, row);
+        await details.RefreshAsync();
+        Assert.Equal(Ui.Transfer.JobStateScanning, details.StateText);
+        Assert.Equal(Ui.Format(Ui.Transfer.JobOfFormat, "2", "10") + "+", details.Files);
+        Assert.Equal(3, details.Running.Count);
+        Assert.Equal(new JobShares(2, 3, 0, 0, 10), details.Shares);
+        await details.DisposeAsync();
+
+        queue.Selected = row;
+        queue.CancelCommand.Execute(null);
+        await queue.RefreshAsync();
+
+        Assert.Equal([(job, TransferGroupAction.Cancel)], agent.GroupMutations);
+        Assert.Equal([job.ToString("N")], stopped);
+        Assert.Empty(agent.Cancelled);
+    }
+
+    /// <summary>
     /// The polls stand aside while an action sends its requests. They share the action's client,
     /// which takes one request at a time, and a poll that timed out behind a long run of them
     /// disposed that client and stopped the action part-way.
@@ -783,7 +850,15 @@ public class TransferQueueModelTests
             }
 
             LastStates = request.States;
-            var matching = Transfers.Where(t => request.States.Contains(t.State)).ToArray();
+            var matching = Transfers
+                .Where(t => request.States.Contains(t.State))
+                .Where(t => Groups is null || request.Scope switch
+                {
+                    TransferListScope.Ungrouped => t.GroupId is null,
+                    TransferListScope.Group => t.GroupId == request.GroupId,
+                    _ => true,
+                })
+                .ToArray();
             var start = request.ContinuationToken is { } token ? int.Parse(token, System.Globalization.CultureInfo.InvariantCulture) : 0;
             var page = matching.Skip(start).Take(request.PageSize).ToArray();
             var next = start + page.Length < matching.Length
@@ -865,6 +940,29 @@ public class TransferQueueModelTests
             Cleared.Add(request);
             return Task.FromResult(new TransferHistoryClearResponse(
                 TransferQueueIpcContract.CurrentVersion, ClearedCount: 0));
+        }
+
+        /// <summary>The jobs the agent knows; null for an agent from before them, which refuses.</summary>
+        internal List<TransferGroupSummary>? Groups { get; set; }
+
+        internal List<(Guid Id, TransferGroupAction Action)> GroupMutations { get; } = [];
+
+        public Task<TransferGroupListResponse> ListGroupsAsync(
+            TransferGroupListRequest request,
+            CancellationToken cancellationToken = default) =>
+            Groups is null
+                ? throw new NotSupportedException()
+                : Task.FromResult(new TransferGroupListResponse(
+                    TransferQueueIpcContract.CurrentVersion,
+                    [.. Groups.Where(group => group.StateCounts.Keys.Any(request.States.Contains))]));
+
+        public Task<TransferGroupMutationResponse> MutateGroupAsync(
+            TransferGroupMutationRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            GroupMutations.Add((request.GroupId, request.Action));
+            return Task.FromResult(new TransferGroupMutationResponse(
+                TransferQueueIpcContract.CurrentVersion, request.GroupId, Affected: 8));
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

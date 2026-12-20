@@ -51,7 +51,7 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
         TransferQueueOperation operation,
         CancellationToken cancellationToken,
         Action<int, int>? progress = null) =>
-        EnqueueAsync(source, destination, operation, progress, conflicts: null, stop: default, cancellationToken);
+        EnqueueAsync(source, destination, operation, progress, conflicts: null, jobId: null, stop: default, cancellationToken);
 
     /// <param name="progress">
     /// Called with the running file and folder counts after every page, so the queue can show the
@@ -75,11 +75,16 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
         TransferQueueOperation operation,
         Action<int, int>? progress,
         TransferConflictPolicy? conflicts,
+        Guid? jobId,
         CancellationToken stop,
         CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         conflicts ??= TransferConflictPolicy.Replace;
+
+        // The whole selection is one job in the queue. Its id is the reading's row, when there is
+        // one, so the queue shows the reading and the job as one row.
+        var job = TransferJobs.For(source, destination, jobId);
 
         // Plain files are the manual controller's whole job, and it is the one that can address a
         // This PC folder. Refusing them here as "not saved connections on both panes" refused
@@ -87,7 +92,7 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
         if (!source.Items.Any(static item => item.IsContainer))
         {
             return await _transfers
-                .EnqueueAsync(source, destination, operation, conflicts: conflicts, cancellationToken: cancellationToken)
+                .EnqueueAsync(source, destination, operation, conflicts: conflicts, cancellationToken: cancellationToken, job: job)
                 .ConfigureAwait(false);
         }
 
@@ -112,7 +117,7 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
         using var walk = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop);
         try
         {
-            return await StreamAsync(source, destination, operation, conflicts, accepted, progress, walk.Token)
+            return await StreamAsync(source, destination, operation, conflicts, accepted, progress, walk.Token, job: job)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -236,7 +241,8 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
         List<TransferEnqueueResponse> accepted,
         Action<int, int>? progress,
         CancellationToken cancellationToken,
-        List<TransferPreviewRow>? preview = null)
+        List<TransferPreviewRow>? preview = null,
+        TransferQueueGroup? job = null)
     {
         var sourceEntryKinds = new Dictionary<string, StorageItemKind>(StringComparer.Ordinal);
         var ensuredDirectories = new HashSet<string>(StringComparer.Ordinal);
@@ -244,22 +250,23 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
         var destinationEntries = destination.Entries.ToDictionary(
             static item => item.RelativePath,
             StringComparer.Ordinal);
-        var batch = new List<(PaneTransferItem Item, string DestinationPath)>();
+        var batch = new List<(PaneTransferItem Item, string DestinationPath, TransferQueueGroup? Group)>();
 
         // Files to be renamed wait for the end of the walk, when every name the source will bring
         // is claimed. Renamed as they were met, "a.txt" took "a (1).txt" from a sibling the walk had
         // not reached yet, and that sibling then stopped the transfer as a duplicate target.
-        var deferredRenames = new List<(PaneTransferItem Item, string DestinationPath)>();
+        var deferredRenames = new List<(PaneTransferItem Item, string DestinationPath, TransferQueueGroup? Group)>();
         long combinedPathCharacters = 0;
         var entryCount = 0;
 
         // Loose files first. A mixed drop then puts rows in the queue before any folder is read.
-        foreach (var selected in source.Items.Where(static item => !item.IsContainer))
+        var looseFiles = source.Items.Where(static item => !item.IsContainer).ToArray();
+        foreach (var selected in looseFiles)
         {
             var destinationPath = Combine(destination.Context.RelativePath, selected.Name);
             combinedPathCharacters += selected.RelativePath.Length + destinationPath.Length;
             entryCount++;
-            batch.Add((selected, destinationPath));
+            batch.Add((selected, destinationPath, job));
         }
 
         if (batch.Count > 0)
@@ -398,7 +405,7 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
                         return new ManualTransferEnqueueResult(accepted, [], mapped.Error);
                     }
 
-                    batch.Add((mapped.Value, targetPath));
+                    batch.Add((mapped.Value, targetPath, job));
                 }
 
                 if (batch.Count > 0)
@@ -441,7 +448,7 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
     /// running, and is renamed only on the last call, which passes null.
     /// </summary>
     private async Task<ManualTransferEnqueueResult?> FlushAsync(
-        List<(PaneTransferItem Item, string DestinationPath)> batch,
+        List<(PaneTransferItem Item, string DestinationPath, TransferQueueGroup? Group)> batch,
         PaneSelectionSnapshot source,
         PaneDestinationSnapshot destination,
         TransferQueueOperation operation,
@@ -450,14 +457,14 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
         HashSet<string> ensuredDirectories,
         Dictionary<string, PaneTransferItem> destinationEntries,
         List<TransferEnqueueResponse> accepted,
-        List<(PaneTransferItem Item, string DestinationPath)>? deferredRenames,
+        List<(PaneTransferItem Item, string DestinationPath, TransferQueueGroup? Group)>? deferredRenames,
         CancellationToken cancellationToken,
         List<TransferPreviewRow>? preview = null)
     {
         var requests = new List<TransferEnqueueRequest>(batch.Count);
         var skipped = 0;
         var renamed = 0;
-        foreach (var (item, plannedPath) in batch)
+        foreach (var (item, plannedPath, group) in batch)
         {
             var destinationPath = plannedPath;
             if (ensuredDirectories.Contains(destinationPath))
@@ -510,7 +517,7 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
                         // The planned path is the existing file's, so it stays claimed by the
                         // destination listing; the target set gets it back on the last call.
                         targetPaths.Remove(destinationPath);
-                        deferredRenames.Add((item, destinationPath));
+                        deferredRenames.Add((item, destinationPath, group));
                         continue;
                     case TransferConflictOutcome.Rename:
                         var separator = destinationPath.LastIndexOf('/');
@@ -567,7 +574,8 @@ internal sealed class RecursiveTransferController : IAsyncDisposable
                 ExpectedDestinationVersionId: existing?.VersionId,
                 ExpectedDestinationEntityTag: existing?.EntityTag,
                 ReplaceExisting: existing is not null,
-                Unverified: conflicts.Unverified);
+                Unverified: conflicts.Unverified,
+                Group: group);
             if (!request.HasValidBounds || IsSameAddress(request.Source, request.Destination))
             {
                 return new ManualTransferEnqueueResult([], [], new StorageFailure(

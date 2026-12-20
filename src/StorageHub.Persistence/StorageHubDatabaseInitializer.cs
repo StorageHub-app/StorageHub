@@ -40,7 +40,8 @@ public sealed class StorageHubDatabaseInitializer
                 new WebDavProviderSchemaMigration(),
                 new AzureBlobProviderSchemaMigration(),
                 new GoogleCloudStorageProviderSchemaMigration(),
-                new SwiftProviderSchemaMigration()
+                new SwiftProviderSchemaMigration(),
+                new TransferGroupsSchemaMigration()
             ],
             timeProvider);
     }

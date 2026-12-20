@@ -124,8 +124,22 @@
                 <ContextMenu/>
               </TableView.ContextMenu>
               <TableView.Columns>
+                <!-- A job's row says what it is doing to what, "Copying maps, sounds +2 more", with
+                     the layers glyph beside it; a transfer's, only "Copy". A double-click on a job
+                     opens its details, as its menu's first entry does. -->
                 <TableViewColumn Header="{Binding $parent[vm:TransferQueueView].((vm:TransferQueueModel)DataContext).ColumnOperation}"
-                                 Binding="{Binding Operation}" Width="{StaticResource QueueOperationColumnWidth}"/>
+                                 Width="{StaticResource QueueOperationColumnWidth}">
+                  <TableViewColumn.CellTemplate>
+                    <DataTemplate DataType="vm:TransferRow">
+                      <DockPanel>
+                        <LucideIcon DockPanel.Dock="Left" Classes="queue-job" Kind="Layers"
+                                    Size="{StaticResource IconSizeXs}" IsVisible="{Binding IsGroup}"/>
+                        <TextBlock Text="{Binding Operation}" ToolTip.Tip="{Binding Operation}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      </DockPanel>
+                    </DataTemplate>
+                  </TableViewColumn.CellTemplate>
+                </TableViewColumn>
                 <TableViewColumn Header="{Binding $parent[vm:TransferQueueView].((vm:TransferQueueModel)DataContext).ColumnSource}"
                                  Binding="{Binding Source}" Width="*"/>
                 <TableViewColumn Header="{Binding $parent[vm:TransferQueueView].((vm:TransferQueueModel)DataContext).ColumnDestination}"
@@ -150,6 +164,9 @@
                     </DataTemplate>
                   </TableViewColumn.CellTemplate>
                 </TableViewColumn>
+                <!-- How many of the row's transfers run at once, each holding a connection. -->
+                <TableViewColumn HorizontalContentAlignment="Right" Header="{Binding $parent[vm:TransferQueueView].((vm:TransferQueueModel)DataContext).ColumnConnections}"
+                                 Binding="{Binding Connections}" Width="{StaticResource QueueConnectionsColumnWidth}"/>
                 <TableViewColumn HorizontalContentAlignment="Right" Header="{Binding $parent[vm:TransferQueueView].((vm:TransferQueueModel)DataContext).ColumnAttempt}"
                                  Binding="{Binding Attempt}" Width="{StaticResource QueueAttemptColumnWidth}"/>
                 <!-- As wide as Source and Destination, as 1.x's was: it reads "Failed: " and then

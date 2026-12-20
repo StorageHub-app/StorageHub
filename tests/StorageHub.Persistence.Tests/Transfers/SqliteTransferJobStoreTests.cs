@@ -47,6 +47,56 @@ public sealed class SqliteTransferJobStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task A_group_is_stored_with_its_transfers_counted_whole_and_listed_apart_from_the_rest()
+    {
+        var fixture = await CreateFixtureAsync();
+        var group = new TransferGroup(Guid.NewGuid(), "Photos", "albums/photos", "F:/Temp/Photos");
+        var members = new List<TransferIntent>();
+        for (var index = 0; index < 3; index++)
+        {
+            var member = await CreateIntentAsync(fixture) with { Group = group };
+            members.Add(member);
+            Assert.True(await fixture.Store.TryEnqueueAsync(member, priority: 5));
+        }
+
+        var loose = await CreateIntentAsync(fixture);
+        Assert.True(await fixture.Store.TryEnqueueAsync(loose, priority: 0));
+
+        // The intent keeps its group, and a running member still counts toward it.
+        var stored = Assert.IsType<DurableTransferJob>(await fixture.Store.FindAsync(members[1].TransferJobId));
+        Assert.Equal(group, stored.Intent.Group);
+        var claim = Assert.IsType<TransferJobClaim>(await fixture.Store.TryClaimNextAsync(Claim("worker", Now)));
+        Assert.Equal(group.Id, claim.Job.Intent.Group?.Id);
+
+        TransferState[] every = [.. Enum.GetValues<TransferState>()];
+        var totals = Assert.Single(await fixture.Store.ListGroupsAsync(every, 10));
+        Assert.Equal(group, totals.Group);
+        Assert.Equal(3, totals.StateCounts.Values.Sum());
+        Assert.Equal(2, totals.StateCounts[TransferState.Pending]);
+        Assert.Equal(300, totals.ExpectedBytes);
+        Assert.Equal(0, totals.CompletedBytes);
+        Assert.Empty(await fixture.Store.ListGroupsAsync([TransferState.Completed], 10));
+
+        // Ungrouped is the rest of the queue; a group's scope is just its own.
+        var ungrouped = await fixture.Store.ListAsync(
+            new TransferQueueQuery(every, pageSize: 10) { Scope = TransferQueueScope.Ungrouped });
+        Assert.Equal(loose.TransferJobId, Assert.Single(ungrouped.Jobs).Intent.TransferJobId);
+        var inside = await fixture.Store.ListAsync(
+            new TransferQueueQuery(every, pageSize: 10) { Scope = TransferQueueScope.Group, GroupId = group.Id });
+        Assert.Equal(
+            members.Select(static member => member.TransferJobId).ToHashSet(),
+            inside.Jobs.Select(static job => job.Intent.TransferJobId).ToHashSet());
+        Assert.Equal(2, (await fixture.Store.ListGroupMembersAsync(group.Id, [TransferState.Pending])).Count);
+
+        // By folder: each member's path is folder/source.bin, outside the job's own folder, so
+        // its first part is the folder it came with.
+        var folder = Assert.Single(await fixture.Store.ListGroupFoldersAsync(group.Id, 10));
+        Assert.Equal("folder", folder.Name);
+        Assert.Equal(3, folder.StateCounts.Values.Sum());
+        Assert.Equal(300, folder.ExpectedBytes);
+    }
+
+    [Fact]
     public async Task Agent_owned_local_endpoints_do_not_require_saved_connection_rows()
     {
         var fixture = await CreateFixtureAsync();
@@ -200,7 +250,7 @@ public sealed class SqliteTransferJobStoreTests : IDisposable
         var legacyJob = Assert.IsType<DurableTransferJob>(await store.FindAsync(jobId));
 
         Assert.True(upgraded.IsReady, upgraded.Message);
-        Assert.Equal(SwiftProviderSchemaMigration.SchemaVersion, upgraded.SchemaVersion);
+        Assert.Equal(TransferGroupsSchemaMigration.SchemaVersion, upgraded.SchemaVersion);
         Assert.Equal(TransferState.NeedsReconciliation, legacyJob.State.State);
         Assert.Equal(TransferStatusCode.StateUncertain, legacyJob.State.StatusCode);
         Assert.Equal(1, legacyJob.State.Attempt);

@@ -18,6 +18,27 @@ chosen is written down in [Versioning and merges](docs/versioning.md).
 
 ## Unreleased
 
+**A paste, copy or drop is one job in the queue.** Everything it brought, folders and loose files
+together, is now a single row on every tab: "Copying maps, sounds +2 more", one bar for the whole,
+how many connections it holds, and its files counted by state ("16 running · 8,000 queued · 3
+failed"). While its folders are still being read the same row says so ("Scanning: 394 files, 4
+folders found"), instead of a second row beside it. A folder of fifty thousand files no longer fills
+the tab and pushes everything else off it. Right-click a job for Show job details, Cancel job or
+Retry failed files; Cancel stops the reading too. Show job details, a double-click, or Enter opens
+a window that follows the job live: the percentage and bytes, the files as one bar by state, speed
+and time left, the last minute's speed as a chart, both connections and how many transfers each
+carries, and tabs for what is transferring now, each folder's progress, and what failed and why.
+
+**Transfer settings hold after the agent restarts.** The installed agent looked for the desktop's
+settings in its own data folder, found none, and started on its defaults: adaptive, from one
+transfer, at most two per connection. Settings applied while it ran held only until the next
+restart or update. The desktop now hands its settings to every agent it sees come up.
+
+**A long queue starts transfers as fast as a short one.** Choosing the next transfer sorted every
+queued one, about 50 ms with 50,000 waiting, and idle workers repeated it every second while a
+connection was full, one at a time, so a free slot waited behind them. The next transfer is now
+read straight off the index, and a full connection is not asked about again until a slot frees.
+
 **Transfer settings apply while transfers run.** Changing how many transfers or synchronizations
 run at once, or the total speed limits, used to wait for the background agent to restart once
 nothing was running. With a long queue that point never came, so a saved change never applied,

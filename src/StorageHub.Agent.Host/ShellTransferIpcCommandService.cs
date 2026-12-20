@@ -68,7 +68,8 @@ public sealed class ShellTransferIpcCommandService(
         var inboxRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "StorageHub", "ShellDropInbox");
         var markerPath = Path.Combine(markerRoot, "StorageHubDrop-" + token);
-        var pending = new PendingExplorerDrop(_time.GetUtcNow().AddMinutes(5), request.Sources, markerPath);
+        var pending = new PendingExplorerDrop(_time.GetUtcNow().AddMinutes(5), request.Sources, markerPath,
+            request.JobName);
         if (!_pendingExplorerDrops.TryAdd(token, pending))
             return BeginExplorerDropFailure("This Explorer drop is already in progress.");
 
@@ -124,7 +125,16 @@ public sealed class ShellTransferIpcCommandService(
         var id = Guid.NewGuid();
         var job = new ExportJob(id, _time.GetUtcNow());
         if (!_exports.TryAdd(id, job)) return CommitExplorerDropFailure("The Explorer transfer could not be started.");
-        _ = Task.Run(() => RunExplorerDropAsync(job, pending.Sources, destination), CancellationToken.None);
+        var jobGroup = pending.Sources is [{ IsDirectory: false }]
+            ? null
+            : new TransferGroup(
+                Guid.ParseExact(request.DropToken, "N"),
+                JobName(pending.JobName, pending.Sources.Select(static source => source.DisplayName)),
+                TryAddress(pending.Sources[0].Address, out var first)
+                    ? LocalTree.ParentOf(first.CanonicalRelativePath)
+                    : string.Empty,
+                destination);
+        _ = Task.Run(() => RunExplorerDropAsync(job, pending.Sources, destination, jobGroup), CancellationToken.None);
         return AgentIpcCommandResponse.Create(ShellTransferIpcMessageTypes.CommitExplorerDropResponse,
             new ExplorerDropCommitResponse(ShellTransferIpcContract.CurrentVersion, true, id, destination));
     }
@@ -245,7 +255,11 @@ public sealed class ShellTransferIpcCommandService(
     /// counts what it finds and is done once everything is queued: the queue reports the transfers.
     /// Stopping it keeps what is already queued.
     /// </summary>
-    private async Task RunExplorerDropAsync(ExportJob job, ShellExportSource[] sources, string destinationRoot)
+    private async Task RunExplorerDropAsync(
+        ExportJob job,
+        ShellExportSource[] sources,
+        string destinationRoot,
+        TransferGroup? jobGroup = null)
     {
         var cancellationToken = job.Stopping;
         var connections = new Dictionary<(ConnectionProfileId, string), ITransferEndpointConnection>();
@@ -264,14 +278,17 @@ public sealed class ShellTransferIpcCommandService(
             }
 
             job.SetPaths([.. planned.Select(static item => item.Local)], _time.GetUtcNow());
-            foreach (var item in planned.Where(static item => !item.Source.IsDirectory))
+
+            // The whole drop is one job in the queue, its folders and loose files together.
+            var looseFiles = planned.Where(static item => !item.Source.IsDirectory).ToArray();
+            foreach (var item in looseFiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var entry = await item.Session.GetEntryAsync(item.Address, cancellationToken).ConfigureAwait(false);
                 if (entry.IsFailure || entry.Value.Kind != StorageEntryKind.File)
                     throw new ShellImportException("A selected remote file could not be inspected.");
                 await QueueExportFileAsync(entry.Value, destinationRoot, item.Local, transferIds: null,
-                    directDestination: true).ConfigureAwait(false);
+                    directDestination: true, jobGroup).ConfigureAwait(false);
                 job.FileFound(_time.GetUtcNow());
             }
 
@@ -280,7 +297,8 @@ public sealed class ShellTransferIpcCommandService(
                 cancellationToken.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(item.Local);
                 job.FolderFound(_time.GetUtcNow());
-                var tree = new LocalTree(item.Address.CanonicalRelativePath, item.Local, () => job.FolderFound(_time.GetUtcNow()));
+                var tree = new LocalTree(item.Address.CanonicalRelativePath, item.Local, jobGroup,
+                    () => job.FolderFound(_time.GetUtcNow()));
                 await QueueTreeAsync(job, item.Session, item.Address, tree, destinationRoot, cancellationToken).ConfigureAwait(false);
             }
 
@@ -424,7 +442,8 @@ public sealed class ShellTransferIpcCommandService(
 
         var folder = tree.EnsureFolder(LocalTree.ParentOf(path)).Folder;
         var local = Path.Combine(folder.Local, MakeUniqueFileName(MakeSafeFileName(entry.Name), folder.Names));
-        await QueueExportFileAsync(entry, destinationRoot, local, transferIds: null, directDestination: true).ConfigureAwait(false);
+        await QueueExportFileAsync(entry, destinationRoot, local, transferIds: null, directDestination: true, tree.Group)
+            .ConfigureAwait(false);
         job.FileFound(_time.GetUtcNow());
         return false;
     }
@@ -440,12 +459,16 @@ public sealed class ShellTransferIpcCommandService(
         private readonly Action _folderMade;
         private readonly Dictionary<string, LocalFolder> _folders = new(StringComparer.Ordinal);
 
-        internal LocalTree(string remoteRoot, string localRoot, Action folderMade)
+        internal LocalTree(string remoteRoot, string localRoot, TransferGroup? group, Action folderMade)
         {
+            Group = group;
             _root = remoteRoot;
             _folderMade = folderMade;
             _folders.Add(remoteRoot, new LocalFolder(localRoot));
         }
+
+        /// <summary>The queue's job for the drop the folder is part of.</summary>
+        internal TransferGroup? Group { get; }
 
         internal bool IsRoot(string path) => string.Equals(path, _root, StringComparison.Ordinal);
 
@@ -532,7 +555,8 @@ public sealed class ShellTransferIpcCommandService(
         string staging,
         string localPath,
         List<TransferJobId>? transferIds,
-        bool directDestination = false)
+        bool directDestination = false,
+        TransferGroup? group = null)
     {
         var relative = Path.GetRelativePath(staging, localPath).Replace(Path.DirectorySeparatorChar, '/');
         var destination = directDestination
@@ -541,7 +565,10 @@ public sealed class ShellTransferIpcCommandService(
         if (destination.IsFailure) throw new ShellImportException("A local Explorer staging path is invalid.");
         var id = TransferJobId.New();
         var intent = new TransferIntent(id, TransferOperationKind.Copy, source.Address, destination.Value,
-            source.Size, TransferVerificationPolicy.Size, _time.GetUtcNow());
+            source.Size, TransferVerificationPolicy.Size, _time.GetUtcNow())
+        {
+            Group = group,
+        };
         if (!await _store.TryEnqueueAsync(intent, priority: 0, CancellationToken.None).ConfigureAwait(false))
             throw new ShellImportException("A discovered file could not be added to the transfer queue.");
         transferIds?.Add(id);
@@ -920,6 +947,21 @@ public sealed class ShellTransferIpcCommandService(
             }
         }
         var ids = new List<Guid>();
+
+        // The whole drop is one job in the queue, unless it was a single file. A file's path
+        // starts with the folder it was dropped in, if any.
+        var topLevel = review.Files
+            .Select(static file => file.RelativePath.Split('/')[0])
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var jobGroup = review.Files.Count < 2 && review.Directories.Count == 0
+            ? null
+            : new TransferGroup(
+                Guid.NewGuid(),
+                JobName(request.JobName, topLevel),
+                review.Files.Count > 0 ? review.Files[0].Root : string.Empty,
+                review.Destination.CanonicalRelativePath);
+
         foreach (var file in review.Files)
         {
             if (request.Disposition == ShellImportDisposition.SkipConflictingFiles && review.Conflicts.Contains(file.RelativePath)) continue;
@@ -941,7 +983,10 @@ public sealed class ShellTransferIpcCommandService(
                 TransferJobId.New(), TransferOperationKind.Copy, source.Value, destination, file.File.Length,
                 TransferVerificationPolicy.Size, _time.GetUtcNow(),
                 replaceExisting: replacing && (request.Unverified || destination.VersionId is not null || destination.EntityTag is not null),
-                unverified: replacing && request.Unverified);
+                unverified: replacing && request.Unverified)
+            {
+                Group = jobGroup,
+            };
             var accepted = await _store.TryEnqueueAsync(intent, priority: 0, cancellationToken).ConfigureAwait(false);
             if (accepted) ids.Add(intent.TransferJobId.Value);
         }
@@ -1026,7 +1071,24 @@ public sealed class ShellTransferIpcCommandService(
     private sealed record PendingExplorerDrop(
         DateTimeOffset ExpiresAtUtc,
         ShellExportSource[] Sources,
-        string MarkerPath);
+        string MarkerPath,
+        string? JobName);
+
+    /// <summary>
+    /// What the queue calls a job: the desktop's name for it, or, from a desktop that did not
+    /// send one, the first names of what was dropped.
+    /// </summary>
+    private static string JobName(string? name, IEnumerable<string> items)
+    {
+        if (!string.IsNullOrWhiteSpace(name)) return name;
+        var names = items.Where(static item => !string.IsNullOrWhiteSpace(item)).ToArray();
+        var shown = string.Join(", ", names.Take(3));
+        var described = names.Length > 3 ? $"{shown} +{names.Length - 3}" : shown;
+        if (described.Length == 0) return "Files";
+        return described.Length <= TransferGroup.MaximumNameLength
+            ? described
+            : described[..TransferGroup.MaximumNameLength];
+    }
     private sealed class ExportJob(Guid id, DateTimeOffset createdAt) : IDisposable
     {
         private readonly object _gate = new();

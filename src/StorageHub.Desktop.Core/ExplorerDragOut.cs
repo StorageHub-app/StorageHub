@@ -246,7 +246,9 @@ internal sealed class ExplorerDrag
     {
         using var timeout = new CancellationTokenSource(ExplorerDragOut.HandshakeTimeout);
         return await agent.BeginExplorerDropAsync(
-            new ExplorerDropBeginRequest(ShellTransferIpcContract.CurrentVersion, sources, token),
+            new ExplorerDropBeginRequest(
+                ShellTransferIpcContract.CurrentVersion, sources, token,
+                TransferJobs.Name(sources.Select(static source => source.DisplayName))),
             timeout.Token).ConfigureAwait(false);
     }
 

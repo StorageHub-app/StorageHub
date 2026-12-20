@@ -18,6 +18,56 @@ public partial class TransferQueueView : UserControl
         _ = new TransferRowDragSelection(this);
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(DoubleTappedEvent, OnDoubleTapped, RoutingStrategies.Bubble);
+        DataContextChanged += (_, _) =>
+        {
+            if (_model is not null) _model.JobDetailsRequested -= OnJobDetailsRequested;
+            _model = DataContext as TransferQueueModel;
+            if (_model is not null) _model.JobDetailsRequested += OnJobDetailsRequested;
+        };
+    }
+
+    private TransferQueueModel? _model;
+
+    /// <summary>Opens a job's details over the window the queue is in.</summary>
+    private void OnJobDetailsRequested(object? sender, TransferRow row)
+    {
+        if (sender is not TransferQueueModel model) return;
+        var window = TransferJobWindow.For(model, row);
+        if (TopLevel.GetTopLevel(this) is Window owner) _ = window.ShowDialog(owner);
+        else window.Show();
+    }
+
+    /// <summary>Enter on a chosen job opens its details, as a double-click does.</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not TransferQueueModel model ||
+            e.KeyModifiers != KeyModifiers.None ||
+            e.Key != Key.Enter ||
+            model.SelectedRows.Count != 1 ||
+            model.Selected is not { IsGroup: true } row ||
+            e.Source is not Visual source ||
+            source.FindAncestorOfType<TableView>(includeSelf: true) is null)
+        {
+            return;
+        }
+
+        model.ShowJobDetails(row);
+        e.Handled = true;
+    }
+
+    /// <summary>A double-click on a job's row opens its details.</summary>
+    private void OnDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is TransferQueueModel model &&
+            e.Source is Visual source &&
+            source.FindAncestorOfType<TableView>() is not null &&
+            (source as StyledElement ?? source.FindAncestorOfType<StyledElement>())?.DataContext is TransferRow { IsGroup: true } row)
+        {
+            model.ShowJobDetails(row);
+            e.Handled = true;
+        }
     }
 
     /// <summary>
@@ -59,7 +109,24 @@ public partial class TransferQueueView : UserControl
         }
 
         AutomationProperties.SetName(menu, TransferQueueModel.HistoryCommandsLabel);
-        menu.ItemsSource = new List<Control>
+        var items = new List<Control>();
+
+        // A job's own entries first: its details, then the whole job's Cancel and Retry.
+        if (model.SelectedRows.Any(static row => row.IsGroup))
+        {
+            items.Add(new MenuItem
+            {
+                Header = TransferQueueModel.JobShowDetailsLabel,
+                Command = model.ShowJobDetailsCommand,
+                Icon = new Lucide.Avalonia.LucideIcon { Kind = Lucide.Avalonia.LucideIconKind.Gauge },
+                FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            });
+            items.Add(new MenuItem { Header = TransferQueueModel.JobCancelLabel, Command = model.CancelCommand });
+            items.Add(new MenuItem { Header = TransferQueueModel.JobRetryFailedLabel, Command = model.RetryCommand });
+            items.Add(new Separator());
+        }
+
+        items.AddRange(new List<Control>
         {
             new MenuItem
             {
@@ -77,7 +144,8 @@ public partial class TransferQueueView : UserControl
                 Header = TransferQueueModel.ClearAllHistoryLabel,
                 Command = model.ClearAllHistoryCommand,
             },
-        };
+        });
+        menu.ItemsSource = items;
     }
 
     /// <summary>

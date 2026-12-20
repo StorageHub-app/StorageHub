@@ -667,7 +667,9 @@ internal sealed class WorkspaceModel : INotifyPropertyChanged, IAsyncDisposable
                 committed = await agent.CommitShellImportAsync(
                     new ShellImportCommitRequest(
                         ShellTransferIpcContract.CurrentVersion, plan.ReviewToken, choice,
-                        Unverified: StrictSafety?.Invoke() != true),
+                        Unverified: StrictSafety?.Invoke() != true,
+                        JobName: TransferJobs.Name(paths.Select(static path => Path.GetFileName(
+                            Path.TrimEndingDirectorySeparator(path))))),
                     cancellationToken).ConfigureAwait(true);
             }
 
@@ -1038,7 +1040,8 @@ internal sealed class WorkspaceModel : INotifyPropertyChanged, IAsyncDisposable
                     progress: gathering is null ? null : gathering.Report,
                     conflicts: conflicts,
                     stop: gathering?.Stopped ?? default,
-                    cancellationToken: cancellationToken)
+                    cancellationToken: cancellationToken,
+                    jobId: gathering?.JobId)
                 .ConfigureAwait(true);
         }
         catch (Exception error) when (error is IOException or TimeoutException or

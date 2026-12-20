@@ -85,6 +85,7 @@ internal sealed class ConnectionsSidebar : INotifyPropertyChanged
     /// because the agent could not be reached, and the queue went back to short ids until it was.
     /// </remarks>
     private IReadOnlyDictionary<Guid, string> _names = new Dictionary<Guid, string>();
+    private IReadOnlyDictionary<Guid, ConnectionCardModel> _cardsById = new Dictionary<Guid, ConnectionCardModel>();
     private string _search = string.Empty;
     private bool _showFavoritesInTheirFolders = true;
     private bool _hideEmptyGroups;
@@ -251,6 +252,9 @@ internal sealed class ConnectionsSidebar : INotifyPropertyChanged
     /// queue listing the connections again on every poll, keeps the two agreeing about a name.
     /// </remarks>
     internal string? NameOf(Guid connectionId) => _names.GetValueOrDefault(connectionId);
+
+    /// <summary>A saved connection's card, for a job's details to say what it is and where.</summary>
+    internal ConnectionCardModel? CardOf(Guid connectionId) => _cardsById.GetValueOrDefault(connectionId);
 
     /// <summary>
     /// Called on the UI thread once a listing the agent answered is in, so what shows a
@@ -1370,12 +1374,16 @@ internal sealed class ConnectionsSidebar : INotifyPropertyChanged
             if (listed)
             {
                 var names = new Dictionary<Guid, string>();
+                var byId = new Dictionary<Guid, ConnectionCardModel>();
                 foreach (var card in cards)
                 {
-                    if (card.ConnectionId is { } id) names[id] = card.Name;
+                    if (card.ConnectionId is not { } id) continue;
+                    names[id] = card.Name;
+                    byId[id] = card;
                 }
 
                 _names = names;
+                _cardsById = byId;
             }
 
             Rebuild();

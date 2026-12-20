@@ -18,6 +18,8 @@ public static class TransferQueueIpcLimits
     public const int MaximumContinuationTokenLength = 256;
     public const int MinimumPriority = -10_000;
     public const int MaximumPriority = 10_000;
+    public const int MaximumGroups = 200;
+    public const int MaximumGroupFolders = 200;
 }
 
 public static class TransferQueueIpcMessageTypes
@@ -38,6 +40,12 @@ public static class TransferQueueIpcMessageTypes
     public const string ClearHistoryResponse = "transfer.history.clear.response";
     public const string PauseRequest = "transfer.pause.request";
     public const string PauseResponse = "transfer.pause.response";
+    public const string GroupListRequest = "transfer.groups.list.request";
+    public const string GroupListResponse = "transfer.groups.list.response";
+    public const string GroupMutationRequest = "transfer.groups.mutate.request";
+    public const string GroupMutationResponse = "transfer.groups.mutate.response";
+    public const string GroupFoldersRequest = "transfer.groups.folders.request";
+    public const string GroupFoldersResponse = "transfer.groups.folders.response";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<TransferQueueOperation>))]
@@ -135,11 +143,13 @@ public sealed record TransferEnqueueRequest(
     string? ExpectedDestinationVersionId = null,
     string? ExpectedDestinationEntityTag = null,
     bool ReplaceExisting = false,
-    bool Unverified = false)
+    bool Unverified = false,
+    TransferQueueGroup? Group = null)
 {
     // ReplaceExisting: the person agreed to replace a file already at the destination.
     // Unverified: the person agreed to replace or move without version evidence, as the relaxed
     // default allows. Both default false, so an older client and an older stored job stay strict.
+    // Group: the dropped folder, or the loose files of one drop, this file came with.
 
     public bool HasValidBounds =>
         ContractVersion > 0 &&
@@ -157,7 +167,35 @@ public sealed record TransferEnqueueRequest(
         (ExpectedDestinationEntityTag is null ||
             !string.IsNullOrWhiteSpace(ExpectedDestinationEntityTag) &&
             ExpectedDestinationEntityTag.Length <= TransferQueueIpcLimits.MaximumOpaqueIdentityLength &&
-            !ExpectedDestinationEntityTag.Any(char.IsControl));
+            !ExpectedDestinationEntityTag.Any(char.IsControl)) &&
+        (Group is null || Group.HasValidBounds);
+}
+
+/// <summary>
+/// What the queue shows as one row for many transfers: a folder that was dropped or pasted, or the
+/// loose files that came with it. The paths are where it was taken from and where it goes, for
+/// that row's Source and Destination; the files keep their own.
+/// </summary>
+public sealed record TransferQueueGroup(Guid Id, string Name, string SourcePath, string DestinationPath)
+{
+    public const int MaximumNameLength = 255;
+
+    public bool HasValidBounds =>
+        Id != Guid.Empty &&
+        !string.IsNullOrWhiteSpace(Name) && Name.Length <= MaximumNameLength && !Name.Any(char.IsControl) &&
+        SourcePath is not null && SourcePath.Length <= TransferQueueIpcLimits.MaximumRelativePathLength &&
+        !SourcePath.Any(char.IsControl) &&
+        DestinationPath is not null && DestinationPath.Length <= TransferQueueIpcLimits.MaximumRelativePathLength &&
+        !DestinationPath.Any(char.IsControl);
+}
+
+/// <summary>Which transfers a list reads: all of them, those in no group, or one group's.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TransferListScope>))]
+public enum TransferListScope
+{
+    All,
+    Ungrouped,
+    Group
 }
 
 public sealed record TransferEnqueueResponse(
@@ -172,10 +210,14 @@ public sealed record TransferListRequest(
     int ContractVersion,
     TransferQueueState[] States,
     int PageSize = 25,
-    string? ContinuationToken = null)
+    string? ContinuationToken = null,
+    TransferListScope Scope = TransferListScope.All,
+    Guid? GroupId = null)
 {
     public bool HasValidBounds =>
         ContractVersion > 0 &&
+        Enum.IsDefined(Scope) &&
+        (Scope == TransferListScope.Group ? GroupId is { } group && group != Guid.Empty : GroupId is null) &&
         States is not null &&
         States.Length is >= 1 and <= TransferQueueIpcLimits.MaximumStateFilters &&
         States.All(Enum.IsDefined) &&
@@ -289,4 +331,91 @@ public sealed record TransferQueueSummary(
     bool CanRetry,
     bool NeedsReconciliation,
     // How fast the transfer is moving now; null unless it is running and has run for a second.
+    long? BytesPerSecond = null,
+    // The group it came with; null for a transfer queued on its own.
+    Guid? GroupId = null);
+
+/// <summary>The groups with at least one transfer in any of these states, most recently changed first.</summary>
+public sealed record TransferGroupListRequest(
+    int ContractVersion,
+    TransferQueueState[] States,
+    int MaximumGroups = TransferQueueIpcLimits.MaximumGroups)
+{
+    public bool HasValidBounds =>
+        ContractVersion > 0 &&
+        States is not null &&
+        States.Length is >= 1 and <= TransferQueueIpcLimits.MaximumStateFilters &&
+        States.All(Enum.IsDefined) &&
+        States.Distinct().Count() == States.Length &&
+        MaximumGroups is >= 1 and <= TransferQueueIpcLimits.MaximumGroups;
+}
+
+public sealed record TransferGroupListResponse(
+    int ContractVersion,
+    TransferGroupSummary[] Groups,
+    StorageIpcFailure? Failure = null);
+
+/// <summary>
+/// One group as a whole: how many of its transfers are in each state, whatever the tab, and how
+/// many bytes it holds and has copied. Bytes of a running transfer count once it has finished.
+/// </summary>
+public sealed record TransferGroupSummary(
+    TransferQueueGroup Group,
+    TransferQueueOperation Operation,
+    Guid SourceConnectionId,
+    Guid DestinationConnectionId,
+    Dictionary<TransferQueueState, int> StateCounts,
+    long ExpectedBytes,
+    long CompletedBytes,
+    DateTimeOffset UpdatedUtc,
+    // Every running transfer of the group together; null when none can say yet.
     long? BytesPerSecond = null);
+
+/// <summary>A job's transfers by the folder each came with, for its details.</summary>
+public sealed record TransferGroupFoldersRequest(
+    int ContractVersion,
+    Guid GroupId,
+    int MaximumFolders = TransferQueueIpcLimits.MaximumGroupFolders)
+{
+    public bool HasValidBounds =>
+        ContractVersion > 0 && GroupId != Guid.Empty &&
+        MaximumFolders is >= 1 and <= TransferQueueIpcLimits.MaximumGroupFolders;
+}
+
+public sealed record TransferGroupFoldersResponse(
+    int ContractVersion,
+    Guid GroupId,
+    TransferGroupFolderSummary[] Folders,
+    StorageIpcFailure? Failure = null);
+
+/// <summary>
+/// One folder of a job, counted by state, with its bytes; an empty name is the loose files dropped
+/// beside the folders. Bytes of a running transfer count once it has finished.
+/// </summary>
+public sealed record TransferGroupFolderSummary(
+    string Name,
+    Dictionary<TransferQueueState, int> StateCounts,
+    long ExpectedBytes,
+    long CompletedBytes);
+
+[JsonConverter(typeof(JsonStringEnumConverter<TransferGroupAction>))]
+public enum TransferGroupAction
+{
+    /// <summary>Cancels every transfer of the group that can still be cancelled.</summary>
+    Cancel,
+
+    /// <summary>Queues again every transfer of the group that failed or was cancelled.</summary>
+    Retry
+}
+
+public sealed record TransferGroupMutationRequest(int ContractVersion, Guid GroupId, TransferGroupAction Action)
+{
+    public bool HasValidBounds => ContractVersion > 0 && GroupId != Guid.Empty && Enum.IsDefined(Action);
+}
+
+/// <summary>How many of the group's transfers the action was applied to, or was asked of.</summary>
+public sealed record TransferGroupMutationResponse(
+    int ContractVersion,
+    Guid GroupId,
+    int Affected,
+    StorageIpcFailure? Failure = null);

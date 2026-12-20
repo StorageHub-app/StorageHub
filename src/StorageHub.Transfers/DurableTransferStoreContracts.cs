@@ -539,6 +539,33 @@ public interface ITransferQueueQueryStore
         CancellationToken cancellationToken = default) =>
         ValueTask.FromResult<IReadOnlyDictionary<TransferState, int>>(
             new Dictionary<TransferState, int>());
+
+    /// <summary>
+    /// The groups with a transfer in any of <paramref name="states"/>, most recently changed first,
+    /// each counted whole.
+    /// </summary>
+    ValueTask<IReadOnlyList<TransferGroupTotals>> ListGroupsAsync(
+        IReadOnlyCollection<TransferState> states,
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<IReadOnlyList<TransferGroupTotals>>([]);
+
+    /// <summary>
+    /// A group's transfers by the folder they came with, the biggest first, at most
+    /// <paramref name="limit"/> of them.
+    /// </summary>
+    ValueTask<IReadOnlyList<TransferGroupFolder>> ListGroupFoldersAsync(
+        Guid groupId,
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<IReadOnlyList<TransferGroupFolder>>([]);
+
+    /// <summary>Every transfer of a group in any of <paramref name="states"/>.</summary>
+    ValueTask<IReadOnlyList<TransferGroupMember>> ListGroupMembersAsync(
+        Guid groupId,
+        IReadOnlyCollection<TransferState> states,
+        CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<IReadOnlyList<TransferGroupMember>>([]);
 }
 
 /// <summary>Administrative deletion of terminal transfer history only.</summary>
@@ -580,6 +607,12 @@ public sealed record TransferQueueQuery
     public IReadOnlyList<TransferState> States { get; }
     public int PageSize { get; }
     public TransferQueueCursor? Cursor { get; }
+
+    /// <summary>All transfers, those in no group, or the one group's.</summary>
+    public TransferQueueScope Scope { get; init; }
+
+    /// <summary>The group, when <see cref="Scope"/> is <see cref="TransferQueueScope.Group"/>.</summary>
+    public Guid? GroupId { get; init; }
 }
 
 public sealed record TransferQueueCursor
