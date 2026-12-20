@@ -8,9 +8,12 @@ namespace StorageHub.Desktop;
 /// <summary>Expands selected remote folders into a bounded immutable file-transfer plan.</summary>
 internal sealed class RecursiveTransferController : IAsyncDisposable
 {
-    private const int MaximumManifestEntries = 10_000;
-    private const int MaximumManifestPages = 1_000;
-    private const long MaximumCombinedPathCharacters = 4_000_000;
+    // Files are queued page by page as the walk finds them, so these guard memory against a
+    // runaway listing rather than limit what can be copied: a million entries, with every path
+    // held twice for the duplicate and rename checks, is a few hundred megabytes at worst.
+    private const int MaximumManifestEntries = 1_000_000;
+    private const int MaximumManifestPages = 1_000_000;
+    private const long MaximumCombinedPathCharacters = 256_000_000;
     private readonly ManualTransferController _transfers;
     private readonly IRemoteStorageAgentClient _storage;
     private readonly IObjectInspectorAgentClient _mutations;

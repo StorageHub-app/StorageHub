@@ -26,6 +26,13 @@ public static class ShellTransferIpcMessageTypes
     public const string BeginExplorerDropResponse = "shell-transfer.begin-explorer-drop.response";
     public const string CommitExplorerDropRequest = "shell-transfer.commit-explorer-drop.request";
     public const string CommitExplorerDropResponse = "shell-transfer.commit-explorer-drop.response";
+
+    /// <summary>
+    /// Stops an export still reading its folders. Takes a <see cref="ShellExportStatusRequest"/> and
+    /// answers with the export's status; files already queued stay queued.
+    /// </summary>
+    public const string CancelExportRequest = "shell-transfer.cancel-export.request";
+    public const string CancelExportResponse = "shell-transfer.cancel-export.response";
 }
 
 public sealed record ShellExportSource(TransferQueueAddress Address, bool IsDirectory, string DisplayName)
@@ -66,7 +73,13 @@ public sealed record ShellExportStatusResponse(
     int CompletedFiles,
     long CompletedBytes,
     string[] LocalPaths,
-    StorageIpcFailure? Failure = null);
+    StorageIpcFailure? Failure = null,
+    int DiscoveredFiles = 0,
+    int DiscoveredFolders = 0)
+{
+    /// <summary>The failure code an export carries when somebody stopped it.</summary>
+    public const string CancelledCode = "shell-transfer.cancelled";
+}
 
 /// <summary>
 /// Registers an Explorer drag that the desktop has already staged. The caller supplies the token

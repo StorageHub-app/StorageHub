@@ -5,6 +5,7 @@ using StorageHub.Contracts.Ipc;
 using StorageHub.Contracts.Results;
 using StorageHub.Domain.Identifiers;
 using StorageHub.Domain.Storage;
+using StorageHub.Storage.Abstractions;
 using StorageHub.Storage.Models;
 using StorageHub.Transfers;
 
@@ -32,7 +33,8 @@ public sealed class ShellTransferIpcCommandService(
     public bool CanHandle(string messageType) => messageType is ShellTransferIpcMessageTypes.PlanImportRequest or
         ShellTransferIpcMessageTypes.CommitImportRequest or ShellTransferIpcMessageTypes.PrepareExportRequest or
         ShellTransferIpcMessageTypes.StartExportRequest or ShellTransferIpcMessageTypes.ExportStatusRequest or
-        ShellTransferIpcMessageTypes.BeginExplorerDropRequest or ShellTransferIpcMessageTypes.CommitExplorerDropRequest;
+        ShellTransferIpcMessageTypes.BeginExplorerDropRequest or ShellTransferIpcMessageTypes.CommitExplorerDropRequest or
+        ShellTransferIpcMessageTypes.CancelExportRequest;
 
     public async ValueTask<AgentIpcCommandResponse> HandleAsync(IpcEnvelope request, CancellationToken cancellationToken = default) => request.MessageType switch
     {
@@ -43,6 +45,7 @@ public sealed class ShellTransferIpcCommandService(
         ShellTransferIpcMessageTypes.ExportStatusRequest => ExportStatus(request),
         ShellTransferIpcMessageTypes.BeginExplorerDropRequest => BeginExplorerDrop(request),
         ShellTransferIpcMessageTypes.CommitExplorerDropRequest => CommitExplorerDrop(request),
+        ShellTransferIpcMessageTypes.CancelExportRequest => CancelExport(request),
         _ => AgentIpcCommandResponse.Error("ipc.message.unsupported", "The requested shell transfer operation is not supported.")
     };
 
@@ -117,10 +120,11 @@ public sealed class ShellTransferIpcCommandService(
             destination.Any(char.IsControl) || !Path.IsPathFullyQualified(destination) || !Directory.Exists(destination))
             return CommitExplorerDropFailure("The Explorer destination folder is unavailable or invalid.");
 
+        PurgeFinishedExports();
         var id = Guid.NewGuid();
         var job = new ExportJob(id, _time.GetUtcNow());
         if (!_exports.TryAdd(id, job)) return CommitExplorerDropFailure("The Explorer transfer could not be started.");
-        _ = Task.Run(() => RunQueuedExportToDestinationAsync(job, pending.Sources, destination), CancellationToken.None);
+        _ = Task.Run(() => RunExplorerDropAsync(job, pending.Sources, destination), CancellationToken.None);
         return AgentIpcCommandResponse.Create(ShellTransferIpcMessageTypes.CommitExplorerDropResponse,
             new ExplorerDropCommitResponse(ShellTransferIpcContract.CurrentVersion, true, id, destination));
     }
@@ -154,6 +158,21 @@ public sealed class ShellTransferIpcCommandService(
                     ShellExportState.Failed, 0, 0, 0, [], Failure("The Explorer export job was not found.")));
         }
         return AgentIpcCommandResponse.Create(ShellTransferIpcMessageTypes.ExportStatusResponse, job.Snapshot());
+    }
+
+    private AgentIpcCommandResponse CancelExport(IpcEnvelope envelope)
+    {
+        var request = envelope.DeserializePayload<ShellExportStatusRequest>();
+        if (!ShellTransferIpcContract.IsSupported(request.ContractVersion) || !request.HasValidBounds ||
+            !_exports.TryGetValue(request.ExportId, out var job))
+        {
+            return AgentIpcCommandResponse.Create(ShellTransferIpcMessageTypes.CancelExportResponse,
+                new ShellExportStatusResponse(ShellTransferIpcContract.CurrentVersion, request.ExportId,
+                    ShellExportState.Failed, 0, 0, 0, [], Failure("The Explorer export job was not found.")));
+        }
+
+        job.Cancel();
+        return AgentIpcCommandResponse.Create(ShellTransferIpcMessageTypes.CancelExportResponse, job.Snapshot());
     }
 
     private async Task RunQueuedExportAsync(ExportJob job, ShellExportPrepareRequest request)
@@ -218,52 +237,59 @@ public sealed class ShellTransferIpcCommandService(
         }
     }
 
-    private async Task RunQueuedExportToDestinationAsync(
-        ExportJob job,
-        ShellExportSource[] sources,
-        string destinationRoot)
+    /// <summary>
+    /// Reads what was dropped on Explorer and queues each file the moment it is found, so transfers
+    /// start while the reading goes on and a tree of any size can be dropped. Loose files go first,
+    /// then each folder, listed recursively a page at a time where the provider can (an S3 page
+    /// holds a thousand files from any depth) and one folder at a time where it cannot. The export
+    /// counts what it finds and is done once everything is queued: the queue reports the transfers.
+    /// Stopping it keeps what is already queued.
+    /// </summary>
+    private async Task RunExplorerDropAsync(ExportJob job, ShellExportSource[] sources, string destinationRoot)
     {
-        var transferIds = new List<TransferJobId>();
+        var cancellationToken = job.Stopping;
+        var connections = new Dictionary<(ConnectionProfileId, string), ITransferEndpointConnection>();
         try
         {
             job.ChangeState(ShellExportState.Discovering, _time.GetUtcNow());
-            var destinationPaths = new List<string>(sources.Length);
             var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var planned = new List<(ShellExportSource Source, StorageAddress Address, IStorageEndpointSession Session, string Local)>(sources.Length);
             foreach (var source in sources)
             {
                 if (!TryAddress(source.Address, out var address))
                     throw new ShellImportException("A selected remote address is invalid.");
-                var opened = await _connector.OpenAsync(address, CancellationToken.None).ConfigureAwait(false);
-                if (opened.IsFailure)
-                    throw new ShellImportException("The selected connection could not be opened for Explorer.");
-                await using var connection = opened.Value;
-                if (!string.Equals(connection.Session.RootIdentity, address.RootIdentity, StringComparison.Ordinal))
-                    throw new ShellImportException("The connection root changed before the Explorer transfer began.");
-
-                var safeName = MakeUniqueFileName(MakeSafeFileName(source.DisplayName), usedNames);
-                var destinationPath = Path.Combine(destinationRoot, safeName);
-                destinationPaths.Add(destinationPath);
-                if (source.IsDirectory)
-                {
-                    Directory.CreateDirectory(destinationPath);
-                    await QueueDirectoryExportAsync(job, connection.Session, address, destinationRoot,
-                        destinationPath, transferIds, directDestination: true).ConfigureAwait(false);
-                }
-                else
-                {
-                    var entry = await connection.Session.GetEntryAsync(address, CancellationToken.None).ConfigureAwait(false);
-                    if (entry.IsFailure || entry.Value.Kind != StorageEntryKind.File)
-                        throw new ShellImportException("A selected remote file could not be inspected.");
-                    job.Discovered(_time.GetUtcNow());
-                    await QueueExportFileAsync(entry.Value, destinationRoot, destinationPath, transferIds,
-                        directDestination: true).ConfigureAwait(false);
-                }
+                var session = await OpenSessionAsync(connections, address, cancellationToken).ConfigureAwait(false);
+                var local = Path.Combine(destinationRoot, MakeUniqueFileName(MakeSafeFileName(source.DisplayName), usedNames));
+                planned.Add((source, address, session, local));
             }
 
-            job.SetPaths([.. destinationPaths], _time.GetUtcNow());
-            job.ChangeState(ShellExportState.Transferring, _time.GetUtcNow());
-            await WaitForQueuedExportsAsync(job, transferIds).ConfigureAwait(false);
+            job.SetPaths([.. planned.Select(static item => item.Local)], _time.GetUtcNow());
+            foreach (var item in planned.Where(static item => !item.Source.IsDirectory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var entry = await item.Session.GetEntryAsync(item.Address, cancellationToken).ConfigureAwait(false);
+                if (entry.IsFailure || entry.Value.Kind != StorageEntryKind.File)
+                    throw new ShellImportException("A selected remote file could not be inspected.");
+                await QueueExportFileAsync(entry.Value, destinationRoot, item.Local, transferIds: null,
+                    directDestination: true).ConfigureAwait(false);
+                job.FileFound(_time.GetUtcNow());
+            }
+
+            foreach (var item in planned.Where(static item => item.Source.IsDirectory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Directory.CreateDirectory(item.Local);
+                job.FolderFound(_time.GetUtcNow());
+                var tree = new LocalTree(item.Address.CanonicalRelativePath, item.Local, () => job.FolderFound(_time.GetUtcNow()));
+                await QueueTreeAsync(job, item.Session, item.Address, tree, destinationRoot, cancellationToken).ConfigureAwait(false);
+            }
+
             job.Complete(_time.GetUtcNow());
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            job.Fail(new StorageIpcFailure(ShellExportStatusResponse.CancelledCode, StorageIpcFailureCategory.Cancelled,
+                "Stopped. The files already found stay in the queue.", false), _time.GetUtcNow());
         }
         catch (ShellImportException error)
         {
@@ -271,8 +297,184 @@ public sealed class ShellTransferIpcCommandService(
         }
         catch (Exception)
         {
-            job.Fail(Failure("StorageHub could not queue the Explorer transfer."), _time.GetUtcNow());
+            job.Fail(Failure("StorageHub could not finish reading the dropped folders."), _time.GetUtcNow());
         }
+        finally
+        {
+            foreach (var connection in connections.Values)
+            {
+                try { await connection.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception) { }
+            }
+        }
+    }
+
+    /// <summary>One connection per connection and root, kept for the whole drop.</summary>
+    private async Task<IStorageEndpointSession> OpenSessionAsync(
+        Dictionary<(ConnectionProfileId, string), ITransferEndpointConnection> connections,
+        StorageAddress address,
+        CancellationToken cancellationToken)
+    {
+        var key = (address.ProfileId, address.RootIdentity);
+        if (!connections.TryGetValue(key, out var connection))
+        {
+            var opened = await _connector.OpenAsync(address, cancellationToken).ConfigureAwait(false);
+            if (opened.IsFailure)
+                throw new ShellImportException("The selected connection could not be opened for Explorer.");
+            connection = opened.Value;
+            connections.Add(key, connection);
+        }
+
+        if (!string.Equals(connection.Session.RootIdentity, address.RootIdentity, StringComparison.Ordinal))
+            throw new ShellImportException("The connection root changed before the Explorer transfer began.");
+        return connection.Session;
+    }
+
+    /// <summary>
+    /// Every file under one dropped folder, queued page by page. Recursive listing first; a
+    /// provider that refuses it on the first page is walked one folder at a time instead.
+    /// </summary>
+    private async Task QueueTreeAsync(
+        ExportJob job,
+        IStorageEndpointSession session,
+        StorageAddress root,
+        LocalTree tree,
+        string destinationRoot,
+        CancellationToken cancellationToken)
+    {
+        string? continuation = null;
+        var tokens = new HashSet<string>(StringComparer.Ordinal);
+        var firstPage = true;
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = await session.ListAsync(root,
+                new StorageListRequest(Recursive: true, PageSize: 1000, ContinuationToken: continuation),
+                cancellationToken).ConfigureAwait(false);
+            if (page.IsFailure)
+            {
+                if (firstPage && page.Error.Kind == StorageFailureKind.Unsupported)
+                {
+                    await QueueTreeFolderByFolderAsync(job, session, root, tree, destinationRoot, cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                throw new ShellImportException("A selected remote folder could not be listed.");
+            }
+
+            firstPage = false;
+            continuation = page.Value.ContinuationToken;
+            if (continuation is not null && !tokens.Add(continuation))
+                throw new ShellImportException("The remote folder listing repeated a continuation token.");
+            foreach (var entry in page.Value.Entries)
+            {
+                await PlaceAsync(job, tree, entry, destinationRoot).ConfigureAwait(false);
+            }
+        }
+        while (continuation is not null);
+    }
+
+    private async Task QueueTreeFolderByFolderAsync(
+        ExportJob job,
+        IStorageEndpointSession session,
+        StorageAddress root,
+        LocalTree tree,
+        string destinationRoot,
+        CancellationToken cancellationToken)
+    {
+        var pending = new Queue<StorageAddress>();
+        pending.Enqueue(root);
+        while (pending.Count > 0)
+        {
+            var directory = pending.Dequeue();
+            string? continuation = null;
+            var tokens = new HashSet<string>(StringComparer.Ordinal);
+            do
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var page = await session.ListAsync(directory,
+                    new StorageListRequest(Recursive: false, PageSize: 1000, ContinuationToken: continuation),
+                    cancellationToken).ConfigureAwait(false);
+                if (page.IsFailure) throw new ShellImportException("A selected remote folder could not be listed.");
+                continuation = page.Value.ContinuationToken;
+                if (continuation is not null && !tokens.Add(continuation))
+                    throw new ShellImportException("The remote folder listing repeated a continuation token.");
+                foreach (var entry in page.Value.Entries)
+                {
+                    if (await PlaceAsync(job, tree, entry, destinationRoot).ConfigureAwait(false)) pending.Enqueue(entry.Address);
+                }
+            }
+            while (continuation is not null);
+        }
+    }
+
+    /// <summary>
+    /// Makes a found folder, or queues a found file into its folder, making the folders above it
+    /// that a recursive listing never names on their own, as S3 does not.
+    /// </summary>
+    /// <returns>Whether the entry was a folder newly met, which a folder-by-folder walk reads next.</returns>
+    private async Task<bool> PlaceAsync(ExportJob job, LocalTree tree, StorageEntry entry, string destinationRoot)
+    {
+        var path = entry.Address.CanonicalRelativePath;
+        if (!tree.Contains(path)) throw new ShellImportException("The remote folder listing returned an entry outside the folder.");
+        if (tree.IsRoot(path)) return false;
+        if (entry.IsContainer) return tree.EnsureFolder(path).Created;
+        if (entry.Kind != StorageEntryKind.File) return false;
+
+        var folder = tree.EnsureFolder(LocalTree.ParentOf(path)).Folder;
+        var local = Path.Combine(folder.Local, MakeUniqueFileName(MakeSafeFileName(entry.Name), folder.Names));
+        await QueueExportFileAsync(entry, destinationRoot, local, transferIds: null, directDestination: true).ConfigureAwait(false);
+        job.FileFound(_time.GetUtcNow());
+        return false;
+    }
+
+    /// <summary>
+    /// The local folders made for one dropped remote folder, by remote path, each with the names
+    /// already used in it so that names which differ only in case, or are unsafe on Windows, stay
+    /// apart.
+    /// </summary>
+    private sealed class LocalTree
+    {
+        private readonly string _root;
+        private readonly Action _folderMade;
+        private readonly Dictionary<string, LocalFolder> _folders = new(StringComparer.Ordinal);
+
+        internal LocalTree(string remoteRoot, string localRoot, Action folderMade)
+        {
+            _root = remoteRoot;
+            _folderMade = folderMade;
+            _folders.Add(remoteRoot, new LocalFolder(localRoot));
+        }
+
+        internal bool IsRoot(string path) => string.Equals(path, _root, StringComparison.Ordinal);
+
+        internal bool Contains(string path) =>
+            _root.Length == 0 || IsRoot(path) || path.StartsWith(_root + "/", StringComparison.Ordinal);
+
+        internal static string ParentOf(string path)
+        {
+            var slash = path.LastIndexOf('/');
+            return slash < 0 ? string.Empty : path[..slash];
+        }
+
+        internal (LocalFolder Folder, bool Created) EnsureFolder(string path)
+        {
+            if (_folders.TryGetValue(path, out var existing)) return (existing, false);
+            var parent = EnsureFolder(ParentOf(path)).Folder;
+            var name = path[(path.LastIndexOf('/') + 1)..];
+            var folder = new LocalFolder(Path.Combine(parent.Local, MakeUniqueFileName(MakeSafeFileName(name), parent.Names)));
+            Directory.CreateDirectory(folder.Local);
+            _folders.Add(path, folder);
+            _folderMade();
+            return (folder, true);
+        }
+    }
+
+    private sealed class LocalFolder(string local)
+    {
+        internal string Local { get; } = local;
+        internal HashSet<string> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task QueueDirectoryExportAsync(
@@ -329,7 +531,7 @@ public sealed class ShellTransferIpcCommandService(
         StorageEntry source,
         string staging,
         string localPath,
-        List<TransferJobId> transferIds,
+        List<TransferJobId>? transferIds,
         bool directDestination = false)
     {
         var relative = Path.GetRelativePath(staging, localPath).Replace(Path.DirectorySeparatorChar, '/');
@@ -342,7 +544,7 @@ public sealed class ShellTransferIpcCommandService(
             source.Size, TransferVerificationPolicy.Size, _time.GetUtcNow());
         if (!await _store.TryEnqueueAsync(intent, priority: 0, CancellationToken.None).ConfigureAwait(false))
             throw new ShellImportException("A discovered file could not be added to the transfer queue.");
-        transferIds.Add(id);
+        transferIds?.Add(id);
     }
 
     /// <summary>
@@ -397,7 +599,7 @@ public sealed class ShellTransferIpcCommandService(
     {
         var cutoff = _time.GetUtcNow().AddMinutes(-15);
         foreach (var pair in _exports)
-            if (pair.Value.IsFinishedBefore(cutoff)) _exports.TryRemove(pair.Key, out _);
+            if (pair.Value.IsFinishedBefore(cutoff) && _exports.TryRemove(pair.Key, out var finished)) finished.Dispose();
     }
 
     private void PurgePendingExplorerDrops()
@@ -825,11 +1027,14 @@ public sealed class ShellTransferIpcCommandService(
         DateTimeOffset ExpiresAtUtc,
         ShellExportSource[] Sources,
         string MarkerPath);
-    private sealed class ExportJob(Guid id, DateTimeOffset createdAt)
+    private sealed class ExportJob(Guid id, DateTimeOffset createdAt) : IDisposable
     {
         private readonly object _gate = new();
         private ShellExportState _state = ShellExportState.Queued;
         private int _discoveredEntries;
+        private int _discoveredFiles;
+        private int _discoveredFolders;
+        private readonly CancellationTokenSource _stop = new();
         private int _completedFiles;
         private long _completedBytes;
         private string[] _localPaths = [];
@@ -843,6 +1048,25 @@ public sealed class ShellTransferIpcCommandService(
         { lock (_gate) { _state = state; _updatedAt = now; } }
         public void Discovered(DateTimeOffset now)
         { lock (_gate) { _discoveredEntries++; _updatedAt = now; } }
+        public void FileFound(DateTimeOffset now)
+        { lock (_gate) { _discoveredEntries++; _discoveredFiles++; _updatedAt = now; } }
+        public void FolderFound(DateTimeOffset now)
+        { lock (_gate) { _discoveredEntries++; _discoveredFolders++; _updatedAt = now; } }
+        /// <summary>Cancelled when somebody stops the export.</summary>
+        public CancellationToken Stopping => _stop.Token;
+        public void Cancel()
+        {
+            lock (_gate)
+            {
+                if (_state is ShellExportState.Completed or ShellExportState.Failed) return;
+                _stop.Cancel();
+            }
+        }
+        /// <summary>Only once finished, when nothing reads <see cref="Stopping"/> any more.</summary>
+        public void Dispose()
+        {
+            lock (_gate) _stop.Dispose();
+        }
         public void SetPaths(string[] paths, DateTimeOffset now)
         { lock (_gate) { _localPaths = paths; _updatedAt = now; } }
         public void Progress(int completedFiles, long completedBytes, DateTimeOffset now)
@@ -858,7 +1082,8 @@ public sealed class ShellTransferIpcCommandService(
             lock (_gate)
             {
                 return new ShellExportStatusResponse(ShellTransferIpcContract.CurrentVersion, Id, _state,
-                    _discoveredEntries, _completedFiles, _completedBytes, [.. _localPaths], _failure);
+                    _discoveredEntries, _completedFiles, _completedBytes, [.. _localPaths], _failure,
+                    _discoveredFiles, _discoveredFolders);
             }
         }
     }

@@ -331,15 +331,20 @@ public sealed class ShellTransferIpcCommandServiceTests : IDisposable
         if (first.MarkerPath is { } staged && Directory.Exists(staged)) Directory.Delete(staged, recursive: true);
     }
 
-    [WindowsOnlyFact]
-    public async Task Explorer_drop_only_captures_destination_then_queues_deep_tree_directly()
+    [WindowsOnlyTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Explorer_drop_captures_the_destination_then_queues_every_folder_as_it_is_read(bool recursive)
     {
+        // Recursive is how S3 lists: files from any depth, a page at a time, and no folder entries,
+        // so the folders between have to be made from the paths. A provider that refuses it is
+        // walked one folder at a time instead.
         var destination = Directory.CreateDirectory(Path.Combine(_root, "Explorer destination")).FullName;
         var profileId = ConnectionProfileId.New();
-        var session = new FakeExportSession(profileId, "remote-root");
+        var session = new FakeExportSession(profileId, "remote-root") { RefuseRecursive = !recursive };
         var store = new FakeStore();
         var service = new ShellTransferIpcCommandService(store, new FakeExportConnector(session));
-        var folder = new TransferQueueAddress(profileId.Value, session.RootIdentity, "resource");
+        TransferQueueAddress At(string path) => new(profileId.Value, session.RootIdentity, path);
 
         // The desktop owns the token so that it can stage the marker and start the drag inside
         // the mouse gesture; the agent derives the marker path from that token rather than
@@ -348,7 +353,9 @@ public sealed class ShellTransferIpcCommandServiceTests : IDisposable
         var begunEnvelope = await service.HandleAsync(IpcEnvelope.Create(
             ShellTransferIpcMessageTypes.BeginExplorerDropRequest, Guid.NewGuid(), 1,
             new ExplorerDropBeginRequest(ShellTransferIpcContract.CurrentVersion,
-                [new ShellExportSource(folder, true, "resource")], dropToken)));
+                [new ShellExportSource(At("resource"), true, "resource"),
+                 new ShellExportSource(At("second"), true, "second"),
+                 new ShellExportSource(At("loose.txt"), false, "loose.txt")], dropToken)));
         var begun = begunEnvelope.Payload.Deserialize<ExplorerDropBeginResponse>();
         Assert.NotNull(begun);
         Assert.Null(begun.Failure);
@@ -364,17 +371,40 @@ public sealed class ShellTransferIpcCommandServiceTests : IDisposable
             ShellTransferIpcMessageTypes.CommitExplorerDropRequest, Guid.NewGuid(), 1,
             new ExplorerDropCommitRequest(ShellTransferIpcContract.CurrentVersion, begun.DropToken!)));
         var committed = committedEnvelope.Payload.Deserialize<ExplorerDropCommitResponse>();
-
         Assert.NotNull(committed);
         Assert.True(committed.Accepted);
-        for (var attempt = 0; attempt < 50 && store.Intents.Count < 3; attempt++) await Task.Delay(20);
-        Assert.Equal(3, store.Intents.Count);
+
+        ShellExportStatusResponse? status = null;
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            status = (await service.HandleAsync(IpcEnvelope.Create(
+                ShellTransferIpcMessageTypes.ExportStatusRequest, Guid.NewGuid(), 1,
+                new ShellExportStatusRequest(ShellTransferIpcContract.CurrentVersion, committed.ExportId))))
+                .Payload.Deserialize<ShellExportStatusResponse>();
+            if (status!.State is ShellExportState.Completed or ShellExportState.Failed) break;
+            await Task.Delay(20);
+        }
+
+        // Done once everything is queued, not once it has been copied, and counted as it went.
+        Assert.Equal(ShellExportState.Completed, status!.State);
+        Assert.Equal(5, status.DiscoveredFiles);
+        Assert.Equal(4, status.DiscoveredFolders);
+        Assert.Equal(5, store.Intents.Count);
         Assert.All(store.Intents, intent => Assert.StartsWith("localdest:v1:", intent.Destination.RootIdentity));
+        Assert.Equal("loose.txt", store.Intents[0].Destination.CanonicalRelativePath);
         Assert.Contains(store.Intents, intent => intent.Destination.CanonicalRelativePath == "resource/root.txt");
         Assert.Contains(store.Intents, intent => intent.Destination.CanonicalRelativePath == "resource/nested/child.txt");
         Assert.Contains(store.Intents, intent => intent.Destination.CanonicalRelativePath == "resource/nested/deeper/grandchild.txt");
+        Assert.Contains(store.Intents, intent => intent.Destination.CanonicalRelativePath == "second/one.txt");
         Assert.True(Directory.Exists(Path.Combine(destination, "resource", "nested", "deeper")));
         Assert.False(Directory.Exists(begun.MarkerPath));
+
+        // Stopping a finished export changes nothing.
+        var cancelled = (await service.HandleAsync(IpcEnvelope.Create(
+            ShellTransferIpcMessageTypes.CancelExportRequest, Guid.NewGuid(), 1,
+            new ShellExportStatusRequest(ShellTransferIpcContract.CurrentVersion, committed.ExportId))))
+            .Payload.Deserialize<ShellExportStatusResponse>();
+        Assert.Equal(ShellExportState.Completed, cancelled!.State);
     }
 
     [WindowsOnlyFact]
@@ -474,6 +504,8 @@ public sealed class ShellTransferIpcCommandServiceTests : IDisposable
     private sealed class FakeExportSession(ConnectionProfileId profileId, string rootIdentity) : IStorageEndpointSession
     {
         public bool RepeatEmptyPage { get; init; }
+        public bool RefuseRecursive { get; init; }
+        private static readonly string[] AllFiles = ["resource/root.txt", "resource/nested/child.txt", "resource/nested/deeper/grandchild.txt", "second/one.txt"];
         public int ListCalls { get; private set; }
         public ConnectionProfileId ProfileId => profileId;
         public string RootIdentity => rootIdentity;
@@ -491,11 +523,30 @@ public sealed class ShellTransferIpcCommandServiceTests : IDisposable
                 return ValueTask.FromResult(StorageResult<StoragePage>.Success(
                     new StoragePage([], ListCalls < 4 ? "repeated" : null)));
             }
+            if (request?.Recursive == true)
+            {
+                if (RefuseRecursive)
+                {
+                    return ValueTask.FromResult(StorageResult<StoragePage>.Fail(new StorageFailure(
+                        "storage.list.recursive_unsupported", StorageFailureKind.Unsupported, "No recursive listing.")));
+                }
+
+                // As S3 lists: every file below, two pages, no folders.
+                var files = AllFiles
+                    .Where(path => path.StartsWith(address.CanonicalRelativePath + "/", StringComparison.Ordinal))
+                    .Select(path => Entry(path, StorageEntryKind.File))
+                    .ToArray();
+                return ValueTask.FromResult(StorageResult<StoragePage>.Success(request.ContinuationToken is null
+                    ? new StoragePage(files.Take(1).ToArray(), files.Length > 1 ? "next" : null)
+                    : new StoragePage(files.Skip(1).ToArray())));
+            }
+
             var paths = address.CanonicalRelativePath switch
             {
                 "resource" => new[] { Entry("resource/root.txt", StorageEntryKind.File), Entry("resource/nested", StorageEntryKind.Directory) },
                 "resource/nested" => new[] { Entry("resource/nested/child.txt", StorageEntryKind.File), Entry("resource/nested/deeper", StorageEntryKind.Directory) },
                 "resource/nested/deeper" => new[] { Entry("resource/nested/deeper/grandchild.txt", StorageEntryKind.File) },
+                "second" => new[] { Entry("second/one.txt", StorageEntryKind.File) },
                 _ => []
             };
             return ValueTask.FromResult(StorageResult<StoragePage>.Success(new StoragePage(paths)));

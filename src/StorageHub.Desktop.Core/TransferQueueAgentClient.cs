@@ -65,6 +65,16 @@ public interface ITransferQueueAgentClient : IAsyncDisposable
     Task<ExplorerDropCommitResponse> CommitExplorerDropAsync(
         ExplorerDropCommitRequest request,
         CancellationToken cancellationToken = default) => throw new NotSupportedException(Ui.Validation.ThisTransferClientDoesNotSupportExplorer);
+
+    /// <summary>How far an export the agent accepted has got.</summary>
+    Task<ShellExportStatusResponse> GetShellExportStatusAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException(Ui.Validation.ThisTransferClientDoesNotSupportExplorer);
+
+    /// <summary>Stops an export still reading its folders; what it queued stays queued.</summary>
+    Task<ShellExportStatusResponse> CancelShellExportAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException(Ui.Validation.ThisTransferClientDoesNotSupportExplorer);
 }
 
 /// <summary>
@@ -288,6 +298,41 @@ public sealed class NamedPipeTransferQueueAgentClient : ITransferQueueAgentClien
             }, cancellationToken);
     }
 
+    public Task<ShellExportStatusResponse> GetShellExportStatusAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default) =>
+        ReadExportStatusAsync(ShellTransferIpcMessageTypes.ExportStatusRequest,
+            ShellTransferIpcMessageTypes.ExportStatusResponse, exportId, cancellationToken);
+
+    public Task<ShellExportStatusResponse> CancelShellExportAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default) =>
+        ReadExportStatusAsync(ShellTransferIpcMessageTypes.CancelExportRequest,
+            ShellTransferIpcMessageTypes.CancelExportResponse, exportId, cancellationToken);
+
+    private Task<ShellExportStatusResponse> ReadExportStatusAsync(
+        string requestType,
+        string responseType,
+        Guid exportId,
+        CancellationToken cancellationToken) =>
+        ExecuteAsync<ShellExportStatusRequest, ShellExportStatusResponse>(
+            requestType,
+            responseType,
+            new ShellExportStatusRequest(ShellTransferIpcContract.CurrentVersion, exportId),
+            response => ValidateExportStatus(response, exportId),
+            cancellationToken);
+
+    private static void ValidateExportStatus(ShellExportStatusResponse response, Guid exportId)
+    {
+        if (!ShellTransferIpcContract.IsSupported(response.ContractVersion) ||
+            response.ExportId != exportId || !Enum.IsDefined(response.State) ||
+            response.DiscoveredEntries < 0 || response.CompletedFiles < 0 || response.CompletedBytes < 0 ||
+            response.DiscoveredFiles < 0 || response.DiscoveredFolders < 0 ||
+            response.LocalPaths is null || response.LocalPaths.Length > ShellTransferIpcLimits.MaximumPaths ||
+            response.LocalPaths.Any(path => string.IsNullOrWhiteSpace(path) || path.Length > ShellTransferIpcLimits.MaximumPathLength || !Path.IsPathFullyQualified(path)))
+            throw InvalidResponse();
+    }
+
     private async Task<ShellExportPrepareResponse> PrepareShellExportJobAsync(
         ShellExportPrepareRequest request,
         CancellationToken cancellationToken)
@@ -313,15 +358,8 @@ public sealed class NamedPipeTransferQueueAgentClient : ITransferQueueAgentClien
                 ShellTransferIpcMessageTypes.ExportStatusRequest,
                 ShellTransferIpcMessageTypes.ExportStatusResponse,
                 new ShellExportStatusRequest(ShellTransferIpcContract.CurrentVersion, started.ExportId),
-                response =>
-                {
-                    if (!ShellTransferIpcContract.IsSupported(response.ContractVersion) ||
-                        response.ExportId != started.ExportId || !Enum.IsDefined(response.State) ||
-                        response.DiscoveredEntries < 0 || response.CompletedFiles < 0 || response.CompletedBytes < 0 ||
-                        response.LocalPaths is null || response.LocalPaths.Length > ShellTransferIpcLimits.MaximumPaths ||
-                        response.LocalPaths.Any(path => string.IsNullOrWhiteSpace(path) || path.Length > ShellTransferIpcLimits.MaximumPathLength || !Path.IsPathFullyQualified(path)))
-                        throw InvalidResponse();
-                }, cancellationToken).ConfigureAwait(false);
+                response => ValidateExportStatus(response, started.ExportId),
+                cancellationToken).ConfigureAwait(false);
             if (status.State == ShellExportState.Completed)
             {
                 return new ShellExportPrepareResponse(status.ContractVersion, status.LocalPaths);

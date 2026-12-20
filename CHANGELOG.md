@@ -35,6 +35,16 @@ so a run of small files looked slow and kept it at the lowest setting. It now me
 running transfers achieve together, counting files as well as bytes. "Start with" and
 "Maximum synchronizations" in Settings now go up to 16.
 
+**Dragging folders out to Explorer copies all of them, at any size.** A drag of several folders
+from a connection to Explorer read them one after another and stopped, without saying so, at
+10,000 files and folders, so on a large bucket only the first folder arrived. Every dropped folder
+now arrives, with no limit on its size. Each tree is read a page of up to a thousand files at a
+time, and every file is queued as it is found, so copying starts within seconds instead of after
+the first folder has been walked. The drop stays on the Active tab while it is read, counting
+the files and folders found, and Cancel there stops the reading and keeps what was already
+queued. A drag between two panes, which also stopped at 10,000 files and folders, is no longer
+limited either.
+
 ## 2.5.0 — 2026-12-05
 
 **SSH key import.** StorageHub detects the private-key format from the file contents.

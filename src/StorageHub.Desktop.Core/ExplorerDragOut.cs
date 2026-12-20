@@ -139,6 +139,71 @@ internal sealed class ExplorerDragOut
     internal ITransferQueueAgentClient OpenAgent() => _agent();
 
     internal PendingDropRegistry? Drops => _drops;
+
+    /// <summary>How often a drop whose folders the agent is reading asks how far it has got.</summary>
+    internal static TimeSpan GatheringPollInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// Keeps the drop's row on the Active tab while the agent reads the dropped folders, counting
+    /// the files and folders it finds, which go into the queue as they are found. The row ends as
+    /// queued once the reading is done, or says why it stopped. Cancel on the row stops the
+    /// reading and leaves what was found in the queue.
+    /// </summary>
+    internal async Task WatchAsync(string token, Guid exportId, string destination)
+    {
+        if (_drops is not { } drops) return;
+        drops.MarkGathering(token, destination, 0, 0);
+        var cancelRequested = 0;
+        void OnCancelRequested(object? sender, string cancelled)
+        {
+            if (string.Equals(cancelled, token, StringComparison.Ordinal)) Interlocked.Exchange(ref cancelRequested, 1);
+        }
+
+        drops.CancelRequested += OnCancelRequested;
+        try
+        {
+            await using var agent = _agent();
+            while (true)
+            {
+                using var timeout = new CancellationTokenSource(HandshakeTimeout);
+                var status = Interlocked.Exchange(ref cancelRequested, 0) == 1
+                    ? await agent.CancelShellExportAsync(exportId, timeout.Token).ConfigureAwait(false)
+                    : await agent.GetShellExportStatusAsync(exportId, timeout.Token).ConfigureAwait(false);
+                switch (status.State)
+                {
+                    case ShellExportState.Completed:
+                        drops.MarkQueued(token, destination);
+                        return;
+                    case ShellExportState.Failed:
+                        if (status.Failure?.Code == ShellExportStatusResponse.CancelledCode)
+                            drops.MarkCancelled(token, status.Failure.Message);
+                        else
+                            drops.MarkFailed(token, status.Failure?.Message);
+                        return;
+                    default:
+                        drops.MarkGathering(token, destination, status.DiscoveredFiles, status.DiscoveredFolders);
+                        break;
+                }
+
+                await Task.Delay(GatheringPollInterval).ConfigureAwait(false);
+            }
+        }
+        catch (NotSupportedException)
+        {
+            // A client with no way to ask: the agent has the work, as before there was a way.
+            drops.MarkQueued(token, destination);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or
+            InvalidOperationException or TimeoutException or System.Text.Json.JsonException or
+            OperationCanceledException or ArgumentException)
+        {
+            drops.MarkFailed(token, error.Message);
+        }
+        finally
+        {
+            drops.CancelRequested -= OnCancelRequested;
+        }
+    }
 }
 
 /// <summary>One drag of a connection's rows, from the moment it starts until it has settled.</summary>
@@ -250,8 +315,10 @@ internal sealed class ExplorerDrag
                 commitTimeout.Token).ConfigureAwait(true);
             if (committed.Accepted)
             {
-                // The agent owns it now; the transfers it queues take over from this row.
-                drops?.MarkQueued(_token, committed.DestinationPath);
+                // The agent owns it now and is reading the folders; the row follows that reading
+                // until every file is queued, and the transfers take over from there.
+                if (drops is not null && !landedInStorageHub && committed.DestinationPath is { } destination)
+                    _ = _owner.WatchAsync(_token, committed.ExportId, destination);
                 return landedInStorageHub ? null : Ui.Format(Ui.Pane.QueuedToFormat, committed.DestinationPath);
             }
 
