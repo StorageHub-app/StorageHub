@@ -305,5 +305,14 @@
   "logsTitle": "Logs",
   "logsFolderIsFormat": "Os logs estão em {0}",
   "linkNotOpenedTitle": "Abra este endereço em um navegador",
+  "menuWindow": "Janela",
+  "zoomNowFormat": "Zoom: {0}%",
+  "colorSchemeNowFormat": "Esquema de cores: {0}",
+  "paneLayoutNowFormat": "Layout dos painéis: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Nada aberto",
+  "workspacesClosed": "Os espaços de trabalho foram fechados.",
+  "workspacesSaved": "Todos os espaços de trabalho alterados foram salvos.",
+  "nothingToSave": "Nenhum espaço de trabalho tem alterações não salvas.",
   "culture": "pt-BR"
 }

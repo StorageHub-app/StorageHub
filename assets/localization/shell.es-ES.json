@@ -305,5 +305,14 @@
   "logsTitle": "Registros",
   "logsFolderIsFormat": "Los registros están en {0}",
   "linkNotOpenedTitle": "Abra esta dirección en un navegador",
+  "menuWindow": "Ventana",
+  "zoomNowFormat": "Zoom: {0}%",
+  "colorSchemeNowFormat": "Combinación de colores: {0}",
+  "paneLayoutNowFormat": "Disposición de paneles: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Nada abierto",
+  "workspacesClosed": "Se han cerrado los espacios de trabajo.",
+  "workspacesSaved": "Se han guardado todos los espacios de trabajo modificados.",
+  "nothingToSave": "Ningún espacio de trabajo tiene cambios sin guardar.",
   "culture": "es-ES"
 }

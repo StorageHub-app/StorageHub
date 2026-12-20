@@ -305,5 +305,14 @@
   "logsTitle": "Log",
   "logsFolderIsFormat": "I log si trovano in {0}",
   "linkNotOpenedTitle": "Apri questo indirizzo in un browser",
+  "menuWindow": "Finestra",
+  "zoomNowFormat": "Zoom: {0}%",
+  "colorSchemeNowFormat": "Combinazione di colori: {0}",
+  "paneLayoutNowFormat": "Layout riquadri: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Niente di aperto",
+  "workspacesClosed": "Le aree di lavoro sono state chiuse.",
+  "workspacesSaved": "Tutte le aree di lavoro modificate sono state salvate.",
+  "nothingToSave": "Nessuna area di lavoro ha modifiche non salvate.",
   "culture": "it-IT"
 }

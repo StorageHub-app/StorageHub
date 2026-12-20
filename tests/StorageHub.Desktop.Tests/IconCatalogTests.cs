@@ -55,12 +55,13 @@ public class IconCatalogTests
     public void TheMenusAreTheCatalogs()
     {
         var model = ShellPreview.Sample;
-        var commands = model.Menus.SelectMany(static section => section.Items)
-            .Where(static entry => entry.Label != CommandEntry.SeparatorLabel)
+        var commands = model.Menus.SelectMany(static section => Flatten(section.Items))
+            .Where(static entry => entry.Label != CommandEntry.SeparatorLabel && entry.Command is ShellCommand)
             .ToArray();
 
         // Every command is in exactly one menu, the one it declares, except Go > Favorites: the Go
-        // menu lists the favourites themselves.
+        // menu lists the favourites themselves. A submenu's commands count, as View > Theme's do;
+        // the choices listed beside them (the schemes, the arrangements) are no commands.
         Assert.Equal(
             UiCommandCatalog.Definitions
                 .Where(static definition => UiCommandCatalog.IsAvailable(definition.Id) &&
@@ -69,7 +70,7 @@ public class IconCatalogTests
                 .Order(StringComparer.Ordinal),
             commands.Select(static entry => entry.Id).Order(StringComparer.Ordinal));
         Assert.All(model.Menus, section => Assert.All(
-            section.Items.Where(static entry => entry.Label != CommandEntry.SeparatorLabel),
+            Flatten(section.Items).Where(static entry => entry.Label != CommandEntry.SeparatorLabel && entry.Command is ShellCommand),
             entry => Assert.Equal(section.Menu, UiCommandCatalog.GetDefinition(entry.Id).Menu)));
 
         // Grouped, with a line between groups but never two together or one at either end.
@@ -117,4 +118,7 @@ public class IconCatalogTests
         // the default toolbar names is dropped.
         Assert.Equal(ToolbarLayout.Resolve(null).Count, offered.Length);
     }
+
+    private static IEnumerable<CommandEntry> Flatten(IEnumerable<CommandEntry> entries) =>
+        entries.SelectMany(static entry => (IEnumerable<CommandEntry>)[entry, .. Flatten(entry.Children ?? [])]);
 }

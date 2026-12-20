@@ -64,7 +64,25 @@ public enum UiGlyph
     Close,
     Link,
     Layers,
-    Toolbar
+    Toolbar,
+    StatusBar,
+    LightTheme,
+    DarkTheme,
+    SystemTheme,
+    Palette,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+    FullScreen,
+    ResetLayout,
+    Pane,
+    ClosePane,
+    Swap,
+    EqualSizes,
+    Maximize,
+    Layout,
+    SaveAll,
+    CloseAll,
 }
 
 /// <summary>

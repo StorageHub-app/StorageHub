@@ -80,4 +80,34 @@ internal static class UiCommandIds
     internal const string HelpDocumentation = "help.documentation";
     internal const string HelpReportIssue = "help.report-issue";
     internal const string HelpAboutStorageHub = "help.about-storagehub";
+
+    // The View and Window menus of 2.6.
+    internal const string ViewToolbar = "view.toolbar";
+    internal const string ViewStatusBar = "view.status-bar";
+    internal const string ViewTreeInAllPanes = "view.directory-tree-in-all-panes";
+    internal const string ViewToolbarLabels = "view.toolbar-labels";
+    internal const string ViewLabelsUnderIcons = "view.labels-under-icons";
+    internal const string ViewLightTheme = "view.light-theme";
+    internal const string ViewDarkTheme = "view.dark-theme";
+    internal const string ViewSystemTheme = "view.system-theme";
+    internal const string ViewColorScheme = "view.color-scheme";
+    internal const string ViewZoomIn = "view.zoom-in";
+    internal const string ViewZoomOut = "view.zoom-out";
+    internal const string ViewResetZoom = "view.reset-zoom";
+    internal const string ViewFullScreen = "view.full-screen";
+    internal const string ViewResetPanelSizes = "view.reset-panel-sizes";
+    internal const string GoPreviousPane = "go.previous-pane";
+    internal const string WindowNewPane = "window.new-pane";
+    internal const string WindowClosePane = "window.close-pane";
+    internal const string WindowCloseOtherPanes = "window.close-other-panes";
+    internal const string WindowSwapPanes = "window.swap-panes";
+    internal const string WindowEqualPaneSizes = "window.equal-pane-sizes";
+    internal const string WindowMaximizePane = "window.maximize-pane";
+    internal const string WindowPaneLayout = "window.pane-layout";
+    internal const string WindowNextWorkspace = "window.next-workspace";
+    internal const string WindowPreviousWorkspace = "window.previous-workspace";
+    internal const string WindowSaveAllWorkspaces = "window.save-all-workspaces";
+    internal const string WindowCloseOtherWorkspaces = "window.close-other-workspaces";
+    internal const string WindowCloseAllWorkspaces = "window.close-all-workspaces";
+    internal const string WindowCloseAllWithoutSaving = "window.close-all-without-saving";
 }

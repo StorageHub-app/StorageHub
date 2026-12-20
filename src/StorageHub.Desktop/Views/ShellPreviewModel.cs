@@ -72,7 +72,35 @@ internal sealed record CommandEntry(
     /// </summary>
     internal Avalonia.Controls.MenuItemToggleType ToggleType => ReferenceEquals(Check, CommandCheck.None)
         ? Avalonia.Controls.MenuItemToggleType.None
-        : Avalonia.Controls.MenuItemToggleType.CheckBox;
+        : IsRadio
+            ? Avalonia.Controls.MenuItemToggleType.Radio
+            : Avalonia.Controls.MenuItemToggleType.CheckBox;
+
+    /// <summary>
+    /// One of a set of which exactly one is on, such as View > Theme's Light, Dark and System:
+    /// told to a screen reader as a radio button rather than a check box. Drawn the same way.
+    /// </summary>
+    internal bool IsRadio { get; init; }
+
+    /// <summary>
+    /// Which set a radio entry belongs to, so the panes and the workspaces listed in the same
+    /// menu are two sets rather than one.
+    /// </summary>
+    internal string? GroupName { get; init; }
+
+    /// <summary>
+    /// What the entry opens to the side, or null for one that runs when chosen. An entry with
+    /// children still has its command, which its toolbar button and its key run.
+    /// </summary>
+    /// <remarks>
+    /// Observable, because some are listed as the menu opens: the color schemes, the arrangements
+    /// of panes.
+    /// </remarks>
+    internal ObservableCollection<CommandEntry>? Children { get; init; }
+
+    /// <summary>A line between groups, in a menu or a submenu.</summary>
+    internal static CommandEntry Separator(string id) =>
+        new(id, SeparatorLabel, string.Empty, null, UiIconTone.Text, ShellPreviewModel.Inert);
 }
 
 /// <summary>
@@ -268,6 +296,7 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
 
         // Moving between panes is the workspace's too: it owns which one is active.
         Router.Handle(UiCommandIds.GoNextPane, FocusNextPane);
+        Router.Handle(UiCommandIds.GoPreviousPane, FocusPreviousPane);
 
         // Each is lit only while the command behind it would run, so the menu entry, the toolbar
         // button and the pane's own right-click menu dim together. 1.x left them lit on every tab.
@@ -409,12 +438,18 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
     /// The order is the layout's, so tabbing through panes follows the order they are read in
     /// rather than the order they happened to be created.
     /// </remarks>
-    private void FocusNextPane()
+    private void FocusNextPane() => FocusPane(1);
+
+    /// <summary>Go > Previous Pane: the one before, wrapping at the start.</summary>
+    private void FocusPreviousPane() => FocusPane(-1);
+
+    private void FocusPane(int step)
     {
         if (ActiveWorkspace() is not { Panes.Count: > 1 } workspace) return;
 
+        var count = workspace.Panes.Count;
         var current = workspace.Panes.IndexOf(workspace.Active);
-        workspace.Panes[(current + 1) % workspace.Panes.Count].IsActive = true;
+        workspace.Panes[(((current + step) % count) + count) % count].IsActive = true;
     }
 
     /// <summary>
@@ -560,7 +595,7 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
     }
 
     /// <summary>The workspace on screen, or none when the tab is a page.</summary>
-    private WorkspaceModel? ActiveWorkspace() =>
+    internal WorkspaceModel? ActiveWorkspace() =>
         Workspaces.ElementAtOrDefault(SelectedWorkspace)?.Workspace;
 
     /// <summary>The active pane of the workspace on screen, or none when a page is showing.</summary>
@@ -774,6 +809,22 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
 
     private ToolbarLabelStyle _toolbarLabels = ToolbarLabelStyle.IconsOnly;
 
+    /// <summary>The toolbar's saved buttons, for a change of labels to arrange again.</summary>
+    private IReadOnlyList<string>? _toolbarItems;
+
+    /// <summary>
+    /// View > Toolbar Labels and Labels Under Icons: the toolbar's labels the other way, saved
+    /// where Settings' Toolbar page keeps them.
+    /// </summary>
+    internal void SetToolbarLabels(ToolbarLabelStyle labels)
+    {
+        ArrangeToolbar(_toolbarItems, labels);
+        if (IsLive) ShellPreview.UpdatePreferences(current => current with { ToolbarLabels = labels });
+    }
+
+    /// <summary>Whether this is the application's own shell, whose changes are saved.</summary>
+    internal bool IsLive { get; init; }
+
     /// <summary>
     /// The checks of the entries that show or hide something, which a toolbar button built again
     /// has to share with the menu entry for the same command.
@@ -799,6 +850,7 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
     /// </remarks>
     internal void ArrangeToolbar(IReadOnlyList<string>? items, ToolbarLabelStyle labels)
     {
+        _toolbarItems = items;
         var next = new List<object>();
         foreach (var id in ToolbarLayout.Resolve(items))
         {
@@ -829,6 +881,8 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
 
         if (_toolbarLabels == labels || !Enum.IsDefined(labels)) return;
         _toolbarLabels = labels;
+        ViewToggles.ToolbarLabelsCheck.IsChecked = labels != ToolbarLabelStyle.IconsOnly;
+        ViewToggles.LabelsUnderIconsCheck.IsChecked = labels == ToolbarLabelStyle.TextUnderIcon;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToolbarShowsLabels)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToolbarLabelsUnderIcons)));
     }
@@ -1634,6 +1688,89 @@ internal sealed class ShellPreviewModel : INotifyPropertyChanged
         await workspace.DisposeAsync().ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Closes several workspace tabs at once: Window > Close Other Workspaces, Close All
+    /// Workspaces and Close All Without Saving.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Asked about first, every one of them, before any closes: each changed workspace is offered
+    /// Save, Don't Save or Cancel as closing one tab offers it, and Cancel on any keeps them all
+    /// open, so a run stopped halfway never leaves some closed and some not. Without saving asks
+    /// once, how many would lose their changes, and nothing if none would.
+    /// </para>
+    /// <para>
+    /// The panes close with their connections; the transfers they queued are the agent's and go
+    /// on. The tab showing stays showing if it is still open, or the one left of it if not.
+    /// </para>
+    /// </remarks>
+    internal async Task CloseWorkspacesAsync(IReadOnlyList<WorkspaceTab> tabs, bool discard, string caption)
+    {
+        ArgumentNullException.ThrowIfNull(tabs);
+        var closing = tabs.Where(tab => tab.Workspace is not null && Workspaces.Contains(tab)).ToArray();
+        if (closing.Length == 0) return;
+
+        if (Files is { } files)
+        {
+            if (discard)
+            {
+                var unsaved = closing.Count(static tab => tab.Workspace is { IsDirty: true });
+                if (!await files.ConfirmDiscardAllAsync(unsaved, caption).ConfigureAwait(true)) return;
+            }
+            else
+            {
+                foreach (var tab in closing)
+                {
+                    if (!await files.ConfirmDiscardAsync(tab, caption).ConfigureAwait(true)) return;
+                }
+            }
+        }
+
+        var showing = Workspaces.ElementAtOrDefault(SelectedWorkspace);
+        var first = closing.Min(tab => Workspaces.IndexOf(tab));
+        foreach (var tab in closing) Workspaces.Remove(tab);
+        var stays = showing is null ? -1 : Workspaces.IndexOf(showing);
+        SelectedWorkspace = stays >= 0 ? stays : Math.Clamp(first - 1, 0, Math.Max(0, Workspaces.Count - 1));
+        Say(Ui.Shell.WorkspacesClosed);
+
+        foreach (var tab in closing) await tab.Workspace!.DisposeAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Window > Save All Workspaces: each changed workspace saved to its file, or asked for one if
+    /// it has none yet. A Save As cancelled stops there.
+    /// </summary>
+    internal async Task SaveAllWorkspacesAsync()
+    {
+        if (Files is not { } files) return;
+        var changed = Workspaces.Where(static tab => tab.Workspace is { IsDirty: true }).ToArray();
+        if (changed.Length == 0)
+        {
+            Say(Ui.Shell.NothingToSave);
+            return;
+        }
+
+        foreach (var tab in changed)
+        {
+            if (!await files.SaveAsync(saveAs: false, tab).ConfigureAwait(true)) return;
+        }
+
+        Say(Ui.Shell.WorkspacesSaved);
+    }
+
+    /// <summary>The Window menu's entries from the catalog, kept so each opening starts from them.</summary>
+    private CommandEntry[]? _windowCatalogEntries;
+
+    /// <summary>Lists the panes, the arrangements and the workspaces in the Window menu as it opens.</summary>
+    internal void WindowMenuOpening()
+    {
+        if (Menus.FirstOrDefault(static section => section.Menu == UiMenuId.Window)?.Items
+            is ObservableCollection<CommandEntry> items)
+        {
+            ShellWindowCommands.ListWhatIsOpen(this, items, ref _windowCatalogEntries);
+        }
+    }
+
     public string NewWorkspaceLabel { get; init; } = string.Empty;
 
     /// <summary>The transfer queue, reading the agent rather than a stand-in.</summary>
@@ -1938,6 +2075,7 @@ internal static class ShellPreview
         // And the View toggles 1.4 declared and never wired: the active pane's tree, the queue, its
         // log and hidden files, ticked the same way.
         var toggles = new ShellViewToggles();
+        var windowChecks = new ShellWindowChecks();
         var checks = new Dictionary<string, CommandCheck>(StringComparer.Ordinal)
         {
             [UiCommandIds.ViewConnectionsPanel] = panel.Check,
@@ -1945,12 +2083,23 @@ internal static class ShellPreview
             [UiCommandIds.ViewTransferQueue] = toggles.QueueCheck,
             [UiCommandIds.ViewSessionLog] = toggles.LogCheck,
             [UiCommandIds.ViewHiddenFiles] = toggles.HiddenCheck,
+            [UiCommandIds.ViewToolbar] = toggles.ToolbarCheck,
+            [UiCommandIds.ViewStatusBar] = toggles.StatusBarCheck,
+            [UiCommandIds.ViewTreeInAllPanes] = toggles.TreeInAllPanesCheck,
+            [UiCommandIds.ViewLightTheme] = toggles.LightCheck,
+            [UiCommandIds.ViewDarkTheme] = toggles.DarkCheck,
+            [UiCommandIds.ViewSystemTheme] = toggles.SystemCheck,
+            [UiCommandIds.ViewFullScreen] = toggles.FullScreenCheck,
+            [UiCommandIds.ViewToolbarLabels] = toggles.ToolbarLabelsCheck,
+            [UiCommandIds.ViewLabelsUnderIcons] = toggles.LabelsUnderIconsCheck,
+            [UiCommandIds.WindowMaximizePane] = windowChecks.Maximize,
         };
         // The shell the workspaces belong to, for a pane to reach the connections panel's editor:
         // read when a pane asks, by which time it is there.
         ShellPreviewModel? shell = null;
         var model = new ShellPreviewModel(router)
         {
+            IsLive = live,
             Menus = BuildMenus(router, checks),
             PaneContextEntries = BuildPaneContextMenu(router),
             Checks = checks,
@@ -2148,9 +2297,12 @@ internal static class ShellPreview
             toggles.Persist = UpdatePreferences;
             toggles.ApplyAppearance = static appearance => SettingsWindow.ApplyScheme(
                 (ReadPreferences() ?? DesktopUpdatePreferences.Defaults) with { Appearance = appearance });
+            toggles.ApplyScheme = static (scheme, appearance) => SettingsWindow.ApplyScheme(
+                (ReadPreferences() ?? DesktopUpdatePreferences.Defaults) with { ColorScheme = scheme, Appearance = appearance });
         }
 
         ShellViewCommands.Wire(model, toggles);
+        ShellWindowCommands.Wire(model, windowChecks);
 
         // Live, the panel opens the way it was left and every change is saved as it happens. It
         // reads the connections again when it comes back, as 1.x did: they may have changed while
@@ -2342,12 +2494,7 @@ internal static class ShellPreview
             .Select((menu, index) => new MenuSection(
                 menu,
                 titles[index],
-                new ObservableCollection<CommandEntry>(UiCommandCatalog.MenuLayout[menu]
-                    .Where(id => id == ToolbarLayout.Separator || UiCommandCatalog.IsAvailable(id))
-                    .Select((id, index) => id == ToolbarLayout.Separator
-                        ? new CommandEntry(
-                            $"{menu}.separator.{index}", CommandEntry.SeparatorLabel, string.Empty, null, UiIconTone.Text, ShellPreviewModel.Inert)
-                        : ToEntry(UiCommandCatalog.GetDefinition(id), router, checks)))))
+                MenuEntries(menu.ToString(), UiCommandCatalog.MenuLayout[menu], router, checks)))
             .Where(section => section.Items.Count > 0),
         ];
     }
@@ -2416,6 +2563,33 @@ internal static class ShellPreview
             ? ToolbarSeparator.Instance
             : ToEntry(UiCommandCatalog.GetDefinition(id), router)),
     ];
+
+    /// <summary>
+    /// A menu's entries, or a submenu's, with the submenus the catalog gives an entry opened under
+    /// it. Choose-one entries are radio entries; the rest of a submenu's checks are check boxes.
+    /// </summary>
+    private static ObservableCollection<CommandEntry> MenuEntries(
+        string scope,
+        IReadOnlyList<string> ids,
+        ShellCommandRouter router,
+        IReadOnlyDictionary<string, CommandCheck> checks) =>
+        new(ids
+            .Where(id => id == ToolbarLayout.Separator || UiCommandCatalog.IsAvailable(id))
+            .Select((id, index) =>
+            {
+                if (id == ToolbarLayout.Separator) return CommandEntry.Separator($"{scope}.separator.{index}");
+                var entry = ToEntry(UiCommandCatalog.GetDefinition(id), router, checks);
+                return UiCommandCatalog.Submenus.TryGetValue(id, out var children)
+                    ? entry with { Children = MenuEntries(id, children, router, checks) }
+                    : IsRadio(id) ? entry with { IsRadio = true, GroupName = "appearance" } : entry;
+            }));
+
+    /// <summary>
+    /// The entries that are one of a set, of which exactly one is ticked. A method rather than a
+    /// set, since the sample shells are built by this class's static initialiser.
+    /// </summary>
+    private static bool IsRadio(string id) =>
+        id is UiCommandIds.ViewLightTheme or UiCommandIds.ViewDarkTheme or UiCommandIds.ViewSystemTheme;
 
     internal static CommandEntry ToEntry(
         UiCommandDefinition definition,

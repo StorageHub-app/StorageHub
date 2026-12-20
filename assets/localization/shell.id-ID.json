@@ -305,5 +305,14 @@
   "logsTitle": "Log",
   "logsFolderIsFormat": "Log berada di {0}",
   "linkNotOpenedTitle": "Buka alamat ini di peramban",
+  "menuWindow": "Jendela",
+  "zoomNowFormat": "Zoom: {0}%",
+  "colorSchemeNowFormat": "Skema warna: {0}",
+  "paneLayoutNowFormat": "Tata letak panel: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Tidak ada yang terbuka",
+  "workspacesClosed": "Ruang kerja telah ditutup.",
+  "workspacesSaved": "Semua ruang kerja yang berubah telah disimpan.",
+  "nothingToSave": "Tidak ada ruang kerja dengan perubahan yang belum disimpan.",
   "culture": "id-ID"
 }

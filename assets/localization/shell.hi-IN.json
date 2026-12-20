@@ -305,5 +305,14 @@
   "logsTitle": "लॉग",
   "logsFolderIsFormat": "लॉग {0} में हैं",
   "linkNotOpenedTitle": "इस पते को ब्राउज़र में खोलें",
+  "menuWindow": "विंडो",
+  "zoomNowFormat": "ज़ूम: {0}%",
+  "colorSchemeNowFormat": "रंग योजना: {0}",
+  "paneLayoutNowFormat": "पेन लेआउट: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "कुछ भी खुला नहीं है",
+  "workspacesClosed": "वर्कस्पेस बंद कर दिए गए।",
+  "workspacesSaved": "बदले गए सभी वर्कस्पेस सहेज दिए गए।",
+  "nothingToSave": "किसी वर्कस्पेस में असहेजे बदलाव नहीं हैं।",
   "culture": "hi-IN"
 }

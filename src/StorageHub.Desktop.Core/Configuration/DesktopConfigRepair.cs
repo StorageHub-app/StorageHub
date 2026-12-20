@@ -138,6 +138,7 @@ internal static class DesktopConfigRepair
             TotalUploadBytesPerSecond = DesktopUpdatePreferences.ValidSpeedLimit(preferences.TotalUploadBytesPerSecond),
             TotalDownloadBytesPerSecond = DesktopUpdatePreferences.ValidSpeedLimit(preferences.TotalDownloadBytesPerSecond),
             TransferConcurrencyOverride = DesktopUpdatePreferences.ValidConcurrencyOverride(preferences.TransferConcurrencyOverride),
+            InterfaceZoomPercent = DesktopUpdatePreferences.ValidZoom(preferences.InterfaceZoomPercent),
             Appearance = Enum.IsDefined(preferences.Appearance) ? preferences.Appearance : DesktopAppearance.System,
             ConnectionDefaults = preferences.ConnectionDefaults is null
                 ? null

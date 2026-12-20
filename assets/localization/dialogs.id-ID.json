@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} sudah ada di tujuan.",
   "transferConflictDetail": "Pilih apa yang terjadi padanya, dan pada file lain yang ditemukan transfer ini sudah ada di sana.",
   "transferConflictRemember": "Selalu lakukan ini (Pengaturan, Transfer & sinkronisasi)",
+  "discardOneWorkspacePrompt": "Satu ruang kerja memiliki perubahan yang belum disimpan. Tutup semua ruang kerja dan kehilangan perubahan tersebut?",
+  "discardWorkspacesPromptFormat": "{0} ruang kerja memiliki perubahan yang belum disimpan. Tutup semua ruang kerja dan kehilangan perubahan tersebut?",
   "culture": "id-ID",
   "conflictSourceHeading": "File sumber",
   "conflictTargetHeading": "File target",

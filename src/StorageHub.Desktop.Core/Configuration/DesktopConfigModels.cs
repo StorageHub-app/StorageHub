@@ -129,6 +129,15 @@ internal sealed class DesktopConfig : ConfigModelBase
     /// </summary>
     public int? TransferConcurrencyOverride { get; set; }
 
+    /// <summary>Whether the toolbar is shown; it is by default.</summary>
+    public bool ToolbarVisible { get; set; } = true;
+
+    /// <summary>Whether the status bar is shown; it is by default.</summary>
+    public bool StatusBarVisible { get; set; } = true;
+
+    /// <summary>How large the main window draws everything, in percent; 100 by default.</summary>
+    public int InterfaceZoomPercent { get; set; } = 100;
+
     /// <summary>The zone a new schedule starts on; absent follows the operating system.</summary>
     public string? NewScheduleTimeZone { get; set; }
 

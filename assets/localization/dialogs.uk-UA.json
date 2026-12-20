@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} уже є в призначенні.",
   "transferConflictDetail": "Виберіть, що з ним робити, а також з будь-яким іншим файлом, який це передавання знайде там.",
   "transferConflictRemember": "Завжди так робити (Параметри, Передавання та синхронізація)",
+  "discardOneWorkspacePrompt": "Один робочий простір має незбережені зміни. Закрити всі робочі простори й утратити їх?",
+  "discardWorkspacesPromptFormat": "Робочих просторів із незбереженими змінами: {0}. Закрити всі робочі простори й утратити їх?",
   "culture": "uk-UA",
   "conflictSourceHeading": "Вихідний файл",
   "conflictTargetHeading": "Цільовий файл",

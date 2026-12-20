@@ -305,5 +305,14 @@
   "logsTitle": "Журналы",
   "logsFolderIsFormat": "Журналы находятся в {0}",
   "linkNotOpenedTitle": "Откройте этот адрес в браузере",
+  "menuWindow": "Окно",
+  "zoomNowFormat": "Масштаб: {0}%",
+  "colorSchemeNowFormat": "Цветовая схема: {0}",
+  "paneLayoutNowFormat": "Раскладка панелей: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Ничего не открыто",
+  "workspacesClosed": "Рабочие области закрыты.",
+  "workspacesSaved": "Все изменённые рабочие области сохранены.",
+  "nothingToSave": "Нет рабочих областей с несохранёнными изменениями.",
   "culture": "ru-RU"
 }

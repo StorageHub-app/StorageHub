@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} đã có ở đích.",
   "transferConflictDetail": "Chọn cách xử lý tệp này và mọi tệp khác mà lượt truyền này phát hiện đã có sẵn.",
   "transferConflictRemember": "Luôn làm vậy (Cài đặt, Truyền và đồng bộ)",
+  "discardOneWorkspacePrompt": "Một không gian làm việc có thay đổi chưa lưu. Đóng mọi không gian làm việc và mất các thay đổi đó?",
+  "discardWorkspacesPromptFormat": "{0} không gian làm việc có thay đổi chưa lưu. Đóng mọi không gian làm việc và mất các thay đổi đó?",
   "culture": "vi-VN",
   "conflictSourceHeading": "Tệp nguồn",
   "conflictTargetHeading": "Tệp đích",

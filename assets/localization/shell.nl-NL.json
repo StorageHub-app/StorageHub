@@ -305,5 +305,14 @@
   "logsTitle": "Logboeken",
   "logsFolderIsFormat": "De logboeken staan in {0}",
   "linkNotOpenedTitle": "Open dit adres in een browser",
+  "menuWindow": "Venster",
+  "zoomNowFormat": "Zoom: {0}%",
+  "colorSchemeNowFormat": "Kleurenschema: {0}",
+  "paneLayoutNowFormat": "Paneelindeling: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Niets geopend",
+  "workspacesClosed": "De werkruimten zijn gesloten.",
+  "workspacesSaved": "Alle gewijzigde werkruimten zijn opgeslagen.",
+  "nothingToSave": "Geen enkele werkruimte heeft niet-opgeslagen wijzigingen.",
   "culture": "nl-NL"
 }

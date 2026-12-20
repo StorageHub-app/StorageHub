@@ -391,4 +391,8 @@ internal sealed class DialogStrings : LocalizationModelBase
     public string TransferPreviewActionRename { get; set; } = "Rename";
 
     public string TransferPreviewEmpty { get; set; } = "There are no files to transfer.";
+
+    public string DiscardOneWorkspacePrompt { get; set; } = "One workspace has unsaved changes. Close every workspace and lose them?";
+
+    public string DiscardWorkspacesPromptFormat { get; set; } = "{0} workspaces have unsaved changes. Close every workspace and lose them?";
 }

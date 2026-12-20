@@ -305,5 +305,14 @@
   "logsTitle": "Nhật ký",
   "logsFolderIsFormat": "Nhật ký nằm trong {0}",
   "linkNotOpenedTitle": "Mở địa chỉ này trong trình duyệt",
+  "menuWindow": "Cửa sổ",
+  "zoomNowFormat": "Thu phóng: {0}%",
+  "colorSchemeNowFormat": "Bảng màu: {0}",
+  "paneLayoutNowFormat": "Bố cục ngăn: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Không có gì đang mở",
+  "workspacesClosed": "Đã đóng các không gian làm việc.",
+  "workspacesSaved": "Đã lưu mọi không gian làm việc có thay đổi.",
+  "nothingToSave": "Không có không gian làm việc nào có thay đổi chưa lưu.",
   "culture": "vi-VN"
 }

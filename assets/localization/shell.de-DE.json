@@ -305,5 +305,14 @@
   "ftpConsoleUnsupported": "Nur FTP- und FTPS-Verbindungen nehmen rohe Befehle an.",
   "ftpConsoleFailed": "Der Befehl konnte nicht gesendet werden.",
   "ftpConsoleAgentUnavailable": "Der Hintergrund-Agent war nicht erreichbar.",
+  "menuWindow": "Fenster",
+  "zoomNowFormat": "Zoom: {0}%",
+  "colorSchemeNowFormat": "Farbschema: {0}",
+  "paneLayoutNowFormat": "Bereichslayout: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Nichts geöffnet",
+  "workspacesClosed": "Die Arbeitsbereiche wurden geschlossen.",
+  "workspacesSaved": "Alle geänderten Arbeitsbereiche wurden gespeichert.",
+  "nothingToSave": "Kein Arbeitsbereich hat ungespeicherte Änderungen.",
   "culture": "de-DE"
 }

@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} уже существует в месте назначения.",
   "transferConflictDetail": "Выберите, что сделать с ним и с любым другим файлом, который эта передача найдёт на месте.",
   "transferConflictRemember": "Всегда так делать (Настройки, Передачи и синхронизация)",
+  "discardOneWorkspacePrompt": "В одной рабочей области есть несохранённые изменения. Закрыть все рабочие области и потерять их?",
+  "discardWorkspacesPromptFormat": "Рабочих областей с несохранёнными изменениями: {0}. Закрыть все рабочие области и потерять их?",
   "culture": "ru-RU",
   "conflictSourceHeading": "Исходный файл",
   "conflictTargetHeading": "Целевой файл",

@@ -305,5 +305,14 @@
   "logsTitle": "Günlükler",
   "logsFolderIsFormat": "Günlükler şurada: {0}",
   "linkNotOpenedTitle": "Bu adresi bir tarayıcıda açın",
+  "menuWindow": "Pencere",
+  "zoomNowFormat": "Yakınlaştırma: {0}%",
+  "colorSchemeNowFormat": "Renk düzeni: {0}",
+  "paneLayoutNowFormat": "Bölme düzeni: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Açık bir şey yok",
+  "workspacesClosed": "Çalışma alanları kapatıldı.",
+  "workspacesSaved": "Değiştirilen tüm çalışma alanları kaydedildi.",
+  "nothingToSave": "Kaydedilmemiş değişiklikleri olan çalışma alanı yok.",
   "culture": "tr-TR"
 }

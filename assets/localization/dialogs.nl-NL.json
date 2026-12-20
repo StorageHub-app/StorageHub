@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} staat al op de bestemming.",
   "transferConflictDetail": "Kies wat er met dit bestand gebeurt, en met elk ander bestand dat deze overdracht daar al aantreft.",
   "transferConflictRemember": "Altijd doen (Instellingen, Overdrachten en synchronisatie)",
+  "discardOneWorkspacePrompt": "Eén werkruimte heeft niet-opgeslagen wijzigingen. Alle werkruimten sluiten en de wijzigingen kwijtraken?",
+  "discardWorkspacesPromptFormat": "{0} werkruimten hebben niet-opgeslagen wijzigingen. Alle werkruimten sluiten en de wijzigingen kwijtraken?",
   "culture": "nl-NL",
   "conflictSourceHeading": "Bronbestand",
   "conflictTargetHeading": "Doelbestand",

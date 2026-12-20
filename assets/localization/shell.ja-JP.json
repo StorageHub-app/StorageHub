@@ -305,5 +305,14 @@
   "logsTitle": "ログ",
   "logsFolderIsFormat": "ログの場所: {0}",
   "linkNotOpenedTitle": "このアドレスをブラウザーで開いてください",
+  "menuWindow": "ウィンドウ",
+  "zoomNowFormat": "ズーム: {0}%",
+  "colorSchemeNowFormat": "配色: {0}",
+  "paneLayoutNowFormat": "ペインレイアウト: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "何も開いていません",
+  "workspacesClosed": "ワークスペースを閉じました。",
+  "workspacesSaved": "変更されたワークスペースをすべて保存しました。",
+  "nothingToSave": "未保存の変更があるワークスペースはありません。",
   "culture": "ja-JP"
 }

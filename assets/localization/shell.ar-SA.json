@@ -305,5 +305,14 @@
   "logsTitle": "السجلات",
   "logsFolderIsFormat": "السجلات في {0}",
   "linkNotOpenedTitle": "افتح هذا العنوان في متصفح",
+  "menuWindow": "نافذة",
+  "zoomNowFormat": "التكبير: {0}%",
+  "colorSchemeNowFormat": "نظام الألوان: {0}",
+  "paneLayoutNowFormat": "تخطيط اللوحات: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "لا شيء مفتوح",
+  "workspacesClosed": "أُغلقت مساحات العمل.",
+  "workspacesSaved": "حُفظت كل مساحات العمل التي تغيّرت.",
+  "nothingToSave": "لا توجد مساحة عمل بها تغييرات غير محفوظة.",
   "culture": "ar-SA"
 }

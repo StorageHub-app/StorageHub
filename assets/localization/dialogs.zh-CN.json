@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "目标位置已存在 {0}。",
   "transferConflictDetail": "请选择如何处理它，以及此传输发现的其他已存在文件。",
   "transferConflictRemember": "始终如此处理（设置，传输与同步）",
+  "discardOneWorkspacePrompt": "有 1 个工作区有未保存的更改。要关闭所有工作区并丢失这些更改吗？",
+  "discardWorkspacesPromptFormat": "有 {0} 个工作区有未保存的更改。要关闭所有工作区并丢失这些更改吗？",
   "culture": "zh-CN",
   "conflictSourceHeading": "源文件",
   "conflictTargetHeading": "目标文件",

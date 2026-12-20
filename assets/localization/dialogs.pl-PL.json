@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} już istnieje w miejscu docelowym.",
   "transferConflictDetail": "Wybierz, co zrobić z tym plikiem oraz z każdym innym plikiem, który ten transfer znajdzie już na miejscu.",
   "transferConflictRemember": "Zawsze tak postępuj (Ustawienia, Transfery i synchronizacja)",
+  "discardOneWorkspacePrompt": "Jeden obszar roboczy ma niezapisane zmiany. Zamknąć wszystkie obszary robocze i je utracić?",
+  "discardWorkspacesPromptFormat": "Liczba obszarów roboczych z niezapisanymi zmianami: {0}. Zamknąć wszystkie obszary robocze i je utracić?",
   "culture": "pl-PL",
   "conflictSourceHeading": "Plik źródłowy",
   "conflictTargetHeading": "Plik docelowy",

@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} ya está en el destino.",
   "transferConflictDetail": "Elija qué ocurre con él y con cualquier otro archivo que esta transferencia encuentre ya allí.",
   "transferConflictRemember": "Hacer siempre esto (Configuración, Transferencias y sincronización)",
+  "discardOneWorkspacePrompt": "Un espacio de trabajo tiene cambios sin guardar. ¿Cerrar todos los espacios de trabajo y perderlos?",
+  "discardWorkspacesPromptFormat": "{0} espacios de trabajo tienen cambios sin guardar. ¿Cerrar todos los espacios de trabajo y perderlos?",
   "culture": "es-ES",
   "conflictSourceHeading": "Archivo de origen",
   "conflictTargetHeading": "Archivo de destino",

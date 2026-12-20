@@ -16,6 +16,9 @@
     the same markup is correct at every scaling on both platforms.
   -->
 
+  <!-- View > Zoom In and Zoom Out: the whole window drawn larger or smaller, on top of the
+       display's scaling, which MainWindow.axaml.cs sets from ShellViewToggles.ZoomPercent. -->
+  <LayoutTransformControl x:Name="PART_Zoom">
   <DockPanel>
 
     <!-- In-window rather than NativeMenu: the requirement is the same classic menu bar on both
@@ -46,13 +49,16 @@
           <!-- Shown on a dimmed entry too, as 1.x's menus showed it: Go's "No favorite
                connections" says how to make one only there. -->
           <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
-          <Setter Property="ItemsSource" Value="{x:Null}"/>
+          <!-- An entry with a choice of several opens them to the side: View > Theme's appearances
+               and schemes, Window > Pane Layout's arrangements. The rest have none. -->
+          <Setter Property="ItemsSource" Value="{Binding Children}"/>
           <!-- A tick on an entry that shows or hides something, View > Connections Panel's while
                the panel is showing. One way: a click ticks the item and runs its command, and
                the tick then follows whatever the panel did, however it was toggled. The tick is
                drawn as a frame around the entry's icon, as 1.x drew it, rather than in a column
                of its own that would widen the menu while something is ticked. -->
           <Setter Property="ToggleType" Value="{Binding ToggleType}"/>
+          <Setter Property="GroupName" Value="{Binding GroupName}"/>
           <Setter Property="IsChecked" Value="{Binding Check.IsChecked}"/>
           <Setter Property="Icon">
             <Template>
@@ -73,7 +79,7 @@
          keeps the toolbar data-driven the way UiCommandCatalog already made it. The ids are the
          saved layout's, and Settings' label style shows each button's label beside or under its
          icon, which the "labels" and "under" classes turn on in ControlThemes. -->
-    <Border DockPanel.Dock="Top" Classes="toolbar">
+    <Border DockPanel.Dock="Top" Classes="toolbar" IsVisible="{Binding ViewToggles.ToolbarVisible}">
       <!-- What does not fit goes behind a chevron at the right end, as 1.x's ToolStrip put it:
            the row leaves the chevron room once something has to go, and MainWindow shows it and
            fills its menu with what went. -->
@@ -139,7 +145,7 @@
          move, the queue and the agent, one row tall with a line after each cell from the rate
          on, and 1.4's update link last. The first cell also carries 1.4's short messages for a while, such as what was just
          staged; the rate is 0 B/s while nothing moves, as 1.4's said. -->
-    <Border DockPanel.Dock="Bottom" Classes="statusbar"
+    <Border DockPanel.Dock="Bottom" Classes="statusbar" IsVisible="{Binding ViewToggles.StatusBarVisible}"
             AutomationProperties.Name="{x:Static vm:ShellPreviewModel.ApplicationStatusLabel}">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
         <TextBlock Grid.Column="0" Classes="muted status-cell" Text="{Binding ShellStatus.Location}"
@@ -339,4 +345,5 @@
       </Grid>
     </Grid>
   </DockPanel>
+  </LayoutTransformControl>
 </Window>

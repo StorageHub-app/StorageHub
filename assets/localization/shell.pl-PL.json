@@ -305,5 +305,14 @@
   "logsTitle": "Dzienniki",
   "logsFolderIsFormat": "Dzienniki znajdują się w {0}",
   "linkNotOpenedTitle": "Otwórz ten adres w przeglądarce",
+  "menuWindow": "Okno",
+  "zoomNowFormat": "Powiększenie: {0}%",
+  "colorSchemeNowFormat": "Schemat kolorów: {0}",
+  "paneLayoutNowFormat": "Układ paneli: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Nic nie jest otwarte",
+  "workspacesClosed": "Obszary robocze zostały zamknięte.",
+  "workspacesSaved": "Zapisano wszystkie zmienione obszary robocze.",
+  "nothingToSave": "Żaden obszar roboczy nie ma niezapisanych zmian.",
   "culture": "pl-PL"
 }

@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} já está no destino.",
   "transferConflictDetail": "Escolha o que fazer com ele e com qualquer outro arquivo que esta transferência encontrar já existente.",
   "transferConflictRemember": "Sempre fazer isto (Configurações, Transferências e sincronização)",
+  "discardOneWorkspacePrompt": "Um espaço de trabalho tem alterações não salvas. Fechar todos os espaços de trabalho e perdê-las?",
+  "discardWorkspacesPromptFormat": "{0} espaços de trabalho têm alterações não salvas. Fechar todos os espaços de trabalho e perdê-las?",
   "culture": "pt-BR",
   "conflictSourceHeading": "Arquivo de origem",
   "conflictTargetHeading": "Arquivo de destino",

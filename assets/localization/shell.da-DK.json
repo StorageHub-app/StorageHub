@@ -305,5 +305,14 @@
   "ftpConsoleUnsupported": "Kun FTP- og FTPS-forbindelser modtager rå kommandoer.",
   "ftpConsoleFailed": "Kommandoen kunne ikke sendes.",
   "ftpConsoleAgentUnavailable": "Baggrundsagenten kunne ikke nås.",
+  "menuWindow": "Vindue",
+  "zoomNowFormat": "Zoom: {0}%",
+  "colorSchemeNowFormat": "Farveskema: {0}",
+  "paneLayoutNowFormat": "Rudelayout: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Intet åbent",
+  "workspacesClosed": "Arbejdsområderne blev lukket.",
+  "workspacesSaved": "Alle ændrede arbejdsområder blev gemt.",
+  "nothingToSave": "Ingen arbejdsområder har ikke-gemte ændringer.",
   "culture": "da-DK"
 }

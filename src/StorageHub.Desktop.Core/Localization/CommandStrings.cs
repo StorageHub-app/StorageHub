@@ -273,4 +273,116 @@ internal sealed class CommandStrings : LocalizationModelBase
     public string HelpAboutStorageHub { get; set; } = "About StorageHub";
 
     public string HelpAboutStorageHubDescription { get; set; } = "Show StorageHub version and application information.";
+
+    public string ViewToolbar { get; set; } = "Toolbar";
+
+    public string ViewToolbarDescription { get; set; } = "Show or hide the toolbar.";
+
+    public string ViewStatusBar { get; set; } = "Status Bar";
+
+    public string ViewStatusBarDescription { get; set; } = "Show or hide the status bar at the foot of the window.";
+
+    public string ViewTreeInAllPanes { get; set; } = "Directory Tree in All Panes";
+
+    public string ViewTreeInAllPanesDescription { get; set; } = "Show or hide the folder tree in every pane of the workspace at once.";
+
+    public string ViewToolbarLabels { get; set; } = "Toolbar Labels";
+
+    public string ViewToolbarLabelsDescription { get; set; } = "Show each toolbar button's name beside its icon.";
+
+    public string ViewLabelsUnderIcons { get; set; } = "Labels Under Icons";
+
+    public string ViewLabelsUnderIconsDescription { get; set; } = "Show each toolbar button's name under its icon.";
+
+    public string ViewLightTheme { get; set; } = "Light Theme";
+
+    public string ViewLightThemeDescription { get; set; } = "Show StorageHub in light colors.";
+
+    public string ViewDarkTheme { get; set; } = "Dark Theme";
+
+    public string ViewDarkThemeDescription { get; set; } = "Show StorageHub in dark colors.";
+
+    public string ViewSystemTheme { get; set; } = "System Theme";
+
+    public string ViewSystemThemeDescription { get; set; } = "Follow the light or dark setting of the operating system.";
+
+    public string ViewColorScheme { get; set; } = "Color Scheme";
+
+    public string ViewColorSchemeDescription { get; set; } = "Choose a color scheme, or step to the next one.";
+
+    public string ViewZoomIn { get; set; } = "Zoom In";
+
+    public string ViewZoomInDescription { get; set; } = "Make everything in the window larger.";
+
+    public string ViewZoomOut { get; set; } = "Zoom Out";
+
+    public string ViewZoomOutDescription { get; set; } = "Make everything in the window smaller.";
+
+    public string ViewResetZoom { get; set; } = "Reset Zoom";
+
+    public string ViewResetZoomDescription { get; set; } = "Show the window at its normal size again.";
+
+    public string ViewFullScreen { get; set; } = "Full Screen";
+
+    public string ViewFullScreenDescription { get; set; } = "Fill the screen with the window, without its frame.";
+
+    public string ViewResetPanelSizes { get; set; } = "Reset Panel Sizes";
+
+    public string ViewResetPanelSizesDescription { get; set; } = "Put the connections panel and the transfer queue back to their usual sizes.";
+
+    public string GoPreviousPane { get; set; } = "Previous Pane";
+
+    public string GoPreviousPaneDescription { get; set; } = "Focus the previous pane in the workspace.";
+
+    public string WindowNewPane { get; set; } = "New Pane";
+
+    public string WindowNewPaneDescription { get; set; } = "Split the active pane, adding a new one beside it.";
+
+    public string WindowClosePane { get; set; } = "Close Pane";
+
+    public string WindowClosePaneDescription { get; set; } = "Close the active pane; the others take its room.";
+
+    public string WindowCloseOtherPanes { get; set; } = "Close Other Panes";
+
+    public string WindowCloseOtherPanesDescription { get; set; } = "Keep the active pane and close the rest.";
+
+    public string WindowSwapPanes { get; set; } = "Swap Panes";
+
+    public string WindowSwapPanesDescription { get; set; } = "Swap the active pane with the next one.";
+
+    public string WindowEqualPaneSizes { get; set; } = "Equal Pane Sizes";
+
+    public string WindowEqualPaneSizesDescription { get; set; } = "Give the panes on either side of every divider the same room.";
+
+    public string WindowMaximizePane { get; set; } = "Maximize Pane";
+
+    public string WindowMaximizePaneDescription { get; set; } = "Show only the active pane, until this is turned off again.";
+
+    public string WindowPaneLayout { get; set; } = "Pane Layout";
+
+    public string WindowPaneLayoutDescription { get; set; } = "Choose how the panes are arranged, or step to the next arrangement.";
+
+    public string WindowNextWorkspace { get; set; } = "Next Workspace";
+
+    public string WindowNextWorkspaceDescription { get; set; } = "Show the tab to the right.";
+
+    public string WindowPreviousWorkspace { get; set; } = "Previous Workspace";
+
+    public string WindowPreviousWorkspaceDescription { get; set; } = "Show the tab to the left.";
+
+    public string WindowSaveAllWorkspaces { get; set; } = "Save All Workspaces";
+
+    public string WindowSaveAllWorkspacesDescription { get; set; } = "Save every workspace that has unsaved changes.";
+
+    public string WindowCloseOtherWorkspaces { get; set; } = "Close Other Workspaces";
+
+    public string WindowCloseOtherWorkspacesDescription { get; set; } = "Close every workspace but the one showing, asking about unsaved changes.";
+
+    public string WindowCloseAllWorkspaces { get; set; } = "Close All Workspaces";
+
+    public string WindowCloseAllWorkspacesDescription { get; set; } = "Close every workspace, asking about unsaved changes.";
+
+    public string WindowCloseAllWithoutSaving { get; set; } = "Close All Without Saving";
+
+    public string WindowCloseAllWithoutSavingDescription { get; set; } = "Close every workspace and discard its unsaved changes.";
 }

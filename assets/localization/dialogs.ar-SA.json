@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} موجود بالفعل في الوجهة.",
   "transferConflictDetail": "اختر ما سيحدث له، ولأي ملف آخر تجده عملية النقل هذه موجودًا هناك.",
   "transferConflictRemember": "تنفيذ هذا دائمًا (الإعدادات، النقل والمزامنة)",
+  "discardOneWorkspacePrompt": "توجد تغييرات غير محفوظة في مساحة عمل واحدة. هل تريد إغلاق كل مساحات العمل وفقدانها؟",
+  "discardWorkspacesPromptFormat": "توجد تغييرات غير محفوظة في {0} من مساحات العمل. هل تريد إغلاق كل مساحات العمل وفقدانها؟",
   "culture": "ar-SA",
   "conflictSourceHeading": "الملف المصدر",
   "conflictTargetHeading": "الملف الهدف",

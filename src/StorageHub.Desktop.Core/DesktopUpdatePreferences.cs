@@ -261,7 +261,17 @@ internal sealed record DesktopUpdatePreferences(
     /// follows the concurrency above. Set, it is the total and the limit on each connection alike.
     /// Machine-local, like the queue's own visibility, so it is not exported.
     /// </summary>
-    int? TransferConcurrencyOverride = null)
+    int? TransferConcurrencyOverride = null,
+    /// <summary>Whether the toolbar is shown, as View > Toolbar left it. Window layout, kept on the machine.</summary>
+    bool ToolbarVisible = true,
+    /// <summary>Whether the status bar is shown, as View > Status Bar left it.</summary>
+    bool StatusBarVisible = true,
+    /// <summary>
+    /// How large the main window draws everything, in percent, as View > Zoom In and Zoom Out left
+    /// it: 100 is as designed, between <see cref="MinimumZoomPercent"/> and
+    /// <see cref="MaximumZoomPercent"/>, on top of the display's own scaling.
+    /// </summary>
+    int InterfaceZoomPercent = 100)
 {
     /// <summary>The auto-refresh settings as a pane follows them, the interval within its bounds.</summary>
     internal FolderAutoRefreshSettings FolderAutoRefresh =>
@@ -306,6 +316,16 @@ internal sealed record DesktopUpdatePreferences(
     internal const int DefaultConnectionsPanelWidth = 300;
     internal const int MinimumConnectionsPanelWidth = 220;
     internal const int MaximumConnectionsPanelWidth = 640;
+
+    /// <summary>The zoom steps View > Zoom In and Zoom Out move through, in percent.</summary>
+    internal static IReadOnlyList<int> ZoomSteps { get; } = [70, 80, 90, 100, 110, 125, 150, 175, 200];
+
+    internal const int MinimumZoomPercent = 70;
+    internal const int MaximumZoomPercent = 200;
+
+    /// <summary>A zoom the window can use: inside the steps' range, or 100.</summary>
+    internal static int ValidZoom(int percent) =>
+        percent is >= MinimumZoomPercent and <= MaximumZoomPercent ? percent : 100;
 
     public static DesktopUpdatePreferences Defaults { get; } = new();
 }

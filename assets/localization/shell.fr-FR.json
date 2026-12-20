@@ -305,5 +305,14 @@
   "logsTitle": "Journaux",
   "logsFolderIsFormat": "Les journaux se trouvent dans {0}",
   "linkNotOpenedTitle": "Ouvrez cette adresse dans un navigateur",
+  "menuWindow": "Fenêtre",
+  "zoomNowFormat": "Zoom : {0}%",
+  "colorSchemeNowFormat": "Jeu de couleurs : {0}",
+  "paneLayoutNowFormat": "Disposition des volets : {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Rien d'ouvert",
+  "workspacesClosed": "Les espaces de travail ont été fermés.",
+  "workspacesSaved": "Tous les espaces de travail modifiés ont été enregistrés.",
+  "nothingToSave": "Aucun espace de travail ne comporte de modifications non enregistrées.",
   "culture": "fr-FR"
 }

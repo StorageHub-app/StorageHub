@@ -80,7 +80,36 @@ public sealed class UiCommandCatalogTests
         ("Help", "Keyboard Shortcuts"),
         ("Help", "Documentation"),
         ("Help", "Report Issue"),
-        ("Help", "About StorageHub")
+        ("Help", "About StorageHub"),
+        // Not 1.4's: the View and Window menus of 2.6, under the ids their labels give.
+        ("View", "Toolbar"),
+        ("View", "Status Bar"),
+        ("View", "Directory Tree in All Panes"),
+        ("View", "Toolbar Labels"),
+        ("View", "Labels Under Icons"),
+        ("View", "Light Theme"),
+        ("View", "Dark Theme"),
+        ("View", "System Theme"),
+        ("View", "Color Scheme"),
+        ("View", "Zoom In"),
+        ("View", "Zoom Out"),
+        ("View", "Reset Zoom"),
+        ("View", "Full Screen"),
+        ("View", "Reset Panel Sizes"),
+        ("Go", "Previous Pane"),
+        ("Window", "New Pane"),
+        ("Window", "Close Pane"),
+        ("Window", "Close Other Panes"),
+        ("Window", "Swap Panes"),
+        ("Window", "Equal Pane Sizes"),
+        ("Window", "Maximize Pane"),
+        ("Window", "Pane Layout"),
+        ("Window", "Next Workspace"),
+        ("Window", "Previous Workspace"),
+        ("Window", "Save All Workspaces"),
+        ("Window", "Close Other Workspaces"),
+        ("Window", "Close All Workspaces"),
+        ("Window", "Close All Without Saving")
     ];
 
     /// <summary>
@@ -112,7 +141,7 @@ public sealed class UiCommandCatalogTests
         Assert.Equal(
             [
                 UiMenuId.Workspace, UiMenuId.Edit, UiMenuId.View, UiMenuId.Go, UiMenuId.Connections,
-                UiMenuId.Transfer, UiMenuId.Sync, UiMenuId.Tools, UiMenuId.Help
+                UiMenuId.Transfer, UiMenuId.Sync, UiMenuId.Tools, UiMenuId.Window, UiMenuId.Help
             ],
             UiCommandCatalog.Menus);
     }

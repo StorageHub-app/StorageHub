@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} hedefte zaten var.",
   "transferConflictDetail": "Ona ve bu aktarımın orada bulduğu diğer dosyalara ne yapılacağını seçin.",
   "transferConflictRemember": "Her zaman bunu yap (Ayarlar, Aktarımlar ve eşitleme)",
+  "discardOneWorkspacePrompt": "Bir çalışma alanında kaydedilmemiş değişiklikler var. Tüm çalışma alanları kapatılıp bu değişiklikler kaybedilsin mi?",
+  "discardWorkspacesPromptFormat": "{0} çalışma alanında kaydedilmemiş değişiklikler var. Tüm çalışma alanları kapatılıp bu değişiklikler kaybedilsin mi?",
   "culture": "tr-TR",
   "conflictSourceHeading": "Kaynak dosya",
   "conflictTargetHeading": "Hedef dosya",

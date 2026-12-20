@@ -98,7 +98,11 @@ public partial class WorkspaceView : UserControl
                 _watched.Add(pane);
             }
 
-            var (root, minimum) = Build(_bound.Layout.Root);
+            // Window > Maximize Pane: that pane alone, the others kept as they were, behind it.
+            var shown = _bound.MaximizedPane is { } maximized && _bound.IdOf(maximized) is var id && id != Guid.Empty
+                ? new WorkspacePaneLeaf(id)
+                : _bound.Layout.Root;
+            var (root, minimum) = Build(shown);
             Host.Children.Add(root);
             _minimum = minimum;
         }

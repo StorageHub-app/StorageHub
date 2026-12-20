@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} は既に転送先に存在します。",
   "transferConflictDetail": "このファイル、およびこの転送で既に存在することが判明した他のファイルの扱いを選択してください。",
   "transferConflictRemember": "今後も常にこの操作を行う (設定、転送と同期)",
+  "discardOneWorkspacePrompt": "1 つのワークスペースに未保存の変更があります。すべてのワークスペースを閉じて変更を破棄しますか?",
+  "discardWorkspacesPromptFormat": "{0} 個のワークスペースに未保存の変更があります。すべてのワークスペースを閉じて変更を破棄しますか?",
   "culture": "ja-JP",
   "conflictSourceHeading": "転送元ファイル",
   "conflictTargetHeading": "転送先ファイル",

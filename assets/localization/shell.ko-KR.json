@@ -305,5 +305,14 @@
   "logsTitle": "로그",
   "logsFolderIsFormat": "로그는 {0}에 있습니다",
   "linkNotOpenedTitle": "브라우저에서 이 주소 열기",
+  "menuWindow": "창",
+  "zoomNowFormat": "확대/축소: {0}%",
+  "colorSchemeNowFormat": "색 구성표: {0}",
+  "paneLayoutNowFormat": "창 레이아웃: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "열린 항목 없음",
+  "workspacesClosed": "작업 영역을 닫았습니다.",
+  "workspacesSaved": "변경된 모든 작업 영역을 저장했습니다.",
+  "nothingToSave": "저장되지 않은 변경 내용이 있는 작업 영역이 없습니다.",
   "culture": "ko-KR"
 }

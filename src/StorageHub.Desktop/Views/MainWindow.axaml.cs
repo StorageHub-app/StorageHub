@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Lucide.Avalonia;
@@ -79,11 +80,14 @@ public partial class MainWindow : Window
         // missing, or another tab be chosen, without either list changing.
         AddHandler(MenuItem.SubmenuOpenedEvent, (_, e) =>
         {
-            if (e.Source is MenuItem { DataContext: MenuSection { Menu: UiMenuId.Workspace } } &&
-                DataContext is ShellPreviewModel model)
+            if (e.Source is not MenuItem { DataContext: MenuSection section } ||
+                DataContext is not ShellPreviewModel model)
             {
-                model.WorkspaceMenuOpening();
+                return;
             }
+
+            if (section.Menu == UiMenuId.Workspace) model.WorkspaceMenuOpening();
+            if (section.Menu == UiMenuId.Window) model.WindowMenuOpening();
         });
 
         // The panel's width is saved when the splitter is let go, as 1.x saved it when its
@@ -349,6 +353,16 @@ public partial class MainWindow : Window
         ArrangeConnectionsPanel();
     }
 
+    /// <summary>Keeps View > Full Screen's tick on the window, however it left full screen.</summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && _toggles is { } toggles)
+        {
+            toggles.FullScreen = WindowState == WindowState.FullScreen;
+        }
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -362,16 +376,85 @@ public partial class MainWindow : Window
         if (_panelLayout is { } layout) layout.PropertyChanged += OnPanelLayoutChanged;
         ArrangeConnectionsPanel();
 
-        if (_toggles is { } before) before.PropertyChanged -= OnTogglesChanged;
+        if (_toggles is { } before)
+        {
+            before.PropertyChanged -= OnTogglesChanged;
+            before.PanelSizesReset -= OnPanelSizesReset;
+        }
+
         _toggles = (DataContext as ShellPreviewModel)?.ViewToggles;
-        if (_toggles is { } toggles) toggles.PropertyChanged += OnTogglesChanged;
+        if (_toggles is { } toggles)
+        {
+            toggles.PropertyChanged += OnTogglesChanged;
+            toggles.PanelSizesReset += OnPanelSizesReset;
+        }
+
         ArrangeQueue();
+        ApplyZoom();
     }
 
     private void OnTogglesChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(ShellViewToggles.QueueVisible)) return;
+        switch (e.PropertyName)
+        {
+            case nameof(ShellViewToggles.QueueVisible):
+                ArrangeQueue();
+                ApplyLayoutLimits();
+                break;
+            case nameof(ShellViewToggles.ZoomPercent):
+                ApplyZoom();
+                break;
+            case nameof(ShellViewToggles.FullScreen):
+                ApplyFullScreen();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// View > Zoom: the window's content drawn at the zoom, on top of the display's scaling. The
+    /// menus and tooltips open in popups of their own and keep the display's size.
+    /// </summary>
+    private void ApplyZoom()
+    {
+        var zoom = (_toggles?.ZoomPercent ?? 100) / 100.0;
+        this.GetControl<LayoutTransformControl>("PART_Zoom").LayoutTransform =
+            Math.Abs(zoom - 1) < 0.001 ? null : new ScaleTransform(zoom, zoom);
+        ApplyLayoutLimits();
+    }
+
+    /// <summary>The state the window was in before View > Full Screen, to go back to.</summary>
+    private WindowState _beforeFullScreen = WindowState.Normal;
+
+    /// <summary>View > Full Screen, and back; the tick follows the window if it leaves some other way.</summary>
+    private void ApplyFullScreen()
+    {
+        var wanted = _toggles?.FullScreen ?? false;
+        if (wanted == (WindowState == WindowState.FullScreen)) return;
+        if (wanted)
+        {
+            _beforeFullScreen = WindowState;
+            WindowState = WindowState.FullScreen;
+        }
+        else
+        {
+            WindowState = _beforeFullScreen == WindowState.FullScreen ? WindowState.Normal : _beforeFullScreen;
+        }
+    }
+
+    /// <summary>
+    /// View > Reset Panel Sizes: the connections panel at its default width and the queue at its
+    /// default height, saved as a drag of either splitter would save them.
+    /// </summary>
+    private void OnPanelSizesReset(object? sender, EventArgs e)
+    {
+        _queueHeight = DesignTokens.Get<double>("TransferQueueHeight");
         ArrangeQueue();
+        if (_panelLayout is { } layout)
+        {
+            layout.Resized(DesktopUpdatePreferences.DefaultConnectionsPanelWidth);
+            ArrangeConnectionsPanel();
+        }
+
         ApplyLayoutLimits();
     }
 

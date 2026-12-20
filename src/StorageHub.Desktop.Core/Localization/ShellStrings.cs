@@ -763,4 +763,22 @@ internal sealed class ShellStrings : LocalizationModelBase
     public string LogsFolderIsFormat { get; set; } = "The logs are in {0}";
 
     public string LinkNotOpenedTitle { get; set; } = "Open this address in a browser";
+
+    public string MenuWindow { get; set; } = "Window";
+
+    public string ZoomNowFormat { get; set; } = "Zoom: {0}%";
+
+    public string ColorSchemeNowFormat { get; set; } = "Color scheme: {0}";
+
+    public string PaneLayoutNowFormat { get; set; } = "Pane layout: {0}";
+
+    public string PaneEntryFormat { get; set; } = "{0}. {1}";
+
+    public string PaneEmpty { get; set; } = "Nothing open";
+
+    public string WorkspacesClosed { get; set; } = "The workspaces were closed.";
+
+    public string WorkspacesSaved { get; set; } = "Every changed workspace was saved.";
+
+    public string NothingToSave { get; set; } = "No workspace has unsaved changes.";
 }

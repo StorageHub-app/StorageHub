@@ -14,6 +14,7 @@ internal enum UiMenuId
     Transfer,
     Sync,
     Tools,
+    Window,
     Help,
 }
 
@@ -93,7 +94,7 @@ internal static class UiCommandCatalog
             UiIconTone.Text),
         new(
             UiCommandIds.WorkspaceCloseWorkspace,
-            UiMenuId.Workspace,
+            UiMenuId.Window,
             static strings => strings.WorkspaceCloseWorkspace,
             static strings => strings.WorkspaceCloseWorkspaceDescription,
             new KeyGesture(Key.W, KeyModifiers.Control),
@@ -563,6 +564,233 @@ internal static class UiCommandCatalog
             null,
             UiGlyph.Info,
             UiIconTone.Text),
+
+        // The View and Window menus of 2.6: what was in Settings or on a pane's own header, and
+        // what had no switch anywhere, where a menu bar is expected to have it.
+        new(
+            UiCommandIds.ViewToolbar,
+            UiMenuId.View,
+            static strings => strings.ViewToolbar,
+            static strings => strings.ViewToolbarDescription,
+            null,
+            UiGlyph.Toolbar,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewStatusBar,
+            UiMenuId.View,
+            static strings => strings.ViewStatusBar,
+            static strings => strings.ViewStatusBarDescription,
+            null,
+            UiGlyph.StatusBar,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewTreeInAllPanes,
+            UiMenuId.View,
+            static strings => strings.ViewTreeInAllPanes,
+            static strings => strings.ViewTreeInAllPanesDescription,
+            null,
+            UiGlyph.Tree,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewToolbarLabels,
+            UiMenuId.View,
+            static strings => strings.ViewToolbarLabels,
+            static strings => strings.ViewToolbarLabelsDescription,
+            null,
+            UiGlyph.Toolbar,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewLabelsUnderIcons,
+            UiMenuId.View,
+            static strings => strings.ViewLabelsUnderIcons,
+            static strings => strings.ViewLabelsUnderIconsDescription,
+            null,
+            UiGlyph.Toolbar,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewLightTheme,
+            UiMenuId.View,
+            static strings => strings.ViewLightTheme,
+            static strings => strings.ViewLightThemeDescription,
+            null,
+            UiGlyph.LightTheme,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewDarkTheme,
+            UiMenuId.View,
+            static strings => strings.ViewDarkTheme,
+            static strings => strings.ViewDarkThemeDescription,
+            null,
+            UiGlyph.DarkTheme,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewSystemTheme,
+            UiMenuId.View,
+            static strings => strings.ViewSystemTheme,
+            static strings => strings.ViewSystemThemeDescription,
+            null,
+            UiGlyph.SystemTheme,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewColorScheme,
+            UiMenuId.View,
+            static strings => strings.ViewColorScheme,
+            static strings => strings.ViewColorSchemeDescription,
+            null,
+            UiGlyph.Palette,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewZoomIn,
+            UiMenuId.View,
+            static strings => strings.ViewZoomIn,
+            static strings => strings.ViewZoomInDescription,
+            new KeyGesture(Key.OemPlus, KeyModifiers.Control),
+            UiGlyph.ZoomIn,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewZoomOut,
+            UiMenuId.View,
+            static strings => strings.ViewZoomOut,
+            static strings => strings.ViewZoomOutDescription,
+            new KeyGesture(Key.OemMinus, KeyModifiers.Control),
+            UiGlyph.ZoomOut,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewResetZoom,
+            UiMenuId.View,
+            static strings => strings.ViewResetZoom,
+            static strings => strings.ViewResetZoomDescription,
+            new KeyGesture(Key.D0, KeyModifiers.Control),
+            UiGlyph.ZoomReset,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewFullScreen,
+            UiMenuId.View,
+            static strings => strings.ViewFullScreen,
+            static strings => strings.ViewFullScreenDescription,
+            new KeyGesture(Key.F11),
+            UiGlyph.FullScreen,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.ViewResetPanelSizes,
+            UiMenuId.View,
+            static strings => strings.ViewResetPanelSizes,
+            static strings => strings.ViewResetPanelSizesDescription,
+            null,
+            UiGlyph.ResetLayout,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.GoPreviousPane,
+            UiMenuId.Go,
+            static strings => strings.GoPreviousPane,
+            static strings => strings.GoPreviousPaneDescription,
+            new KeyGesture(Key.F6, KeyModifiers.Shift),
+            UiGlyph.Layers,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowNewPane,
+            UiMenuId.Window,
+            static strings => strings.WindowNewPane,
+            static strings => strings.WindowNewPaneDescription,
+            null,
+            UiGlyph.Pane,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowClosePane,
+            UiMenuId.Window,
+            static strings => strings.WindowClosePane,
+            static strings => strings.WindowClosePaneDescription,
+            new KeyGesture(Key.W, KeyModifiers.Control | KeyModifiers.Shift),
+            UiGlyph.ClosePane,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowCloseOtherPanes,
+            UiMenuId.Window,
+            static strings => strings.WindowCloseOtherPanes,
+            static strings => strings.WindowCloseOtherPanesDescription,
+            null,
+            UiGlyph.ClosePane,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowSwapPanes,
+            UiMenuId.Window,
+            static strings => strings.WindowSwapPanes,
+            static strings => strings.WindowSwapPanesDescription,
+            null,
+            UiGlyph.Swap,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowEqualPaneSizes,
+            UiMenuId.Window,
+            static strings => strings.WindowEqualPaneSizes,
+            static strings => strings.WindowEqualPaneSizesDescription,
+            null,
+            UiGlyph.EqualSizes,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowMaximizePane,
+            UiMenuId.Window,
+            static strings => strings.WindowMaximizePane,
+            static strings => strings.WindowMaximizePaneDescription,
+            null,
+            UiGlyph.Maximize,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowPaneLayout,
+            UiMenuId.Window,
+            static strings => strings.WindowPaneLayout,
+            static strings => strings.WindowPaneLayoutDescription,
+            null,
+            UiGlyph.Layout,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowNextWorkspace,
+            UiMenuId.Window,
+            static strings => strings.WindowNextWorkspace,
+            static strings => strings.WindowNextWorkspaceDescription,
+            new KeyGesture(Key.Tab, KeyModifiers.Control),
+            UiGlyph.Forward,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowPreviousWorkspace,
+            UiMenuId.Window,
+            static strings => strings.WindowPreviousWorkspace,
+            static strings => strings.WindowPreviousWorkspaceDescription,
+            new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift),
+            UiGlyph.Back,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowSaveAllWorkspaces,
+            UiMenuId.Window,
+            static strings => strings.WindowSaveAllWorkspaces,
+            static strings => strings.WindowSaveAllWorkspacesDescription,
+            null,
+            UiGlyph.SaveAll,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowCloseOtherWorkspaces,
+            UiMenuId.Window,
+            static strings => strings.WindowCloseOtherWorkspaces,
+            static strings => strings.WindowCloseOtherWorkspacesDescription,
+            null,
+            UiGlyph.Close,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowCloseAllWorkspaces,
+            UiMenuId.Window,
+            static strings => strings.WindowCloseAllWorkspaces,
+            static strings => strings.WindowCloseAllWorkspacesDescription,
+            null,
+            UiGlyph.CloseAll,
+            UiIconTone.Text),
+        new(
+            UiCommandIds.WindowCloseAllWithoutSaving,
+            UiMenuId.Window,
+            static strings => strings.WindowCloseAllWithoutSaving,
+            static strings => strings.WindowCloseAllWithoutSavingDescription,
+            null,
+            UiGlyph.CloseAll,
+            UiIconTone.Danger),
     ];
 
     /// <summary>
@@ -583,7 +811,6 @@ internal static class UiCommandCatalog
                 UiCommandIds.WorkspaceNewWorkspace, UiCommandIds.WorkspaceOpenWorkspace, ToolbarLayout.Separator,
                 UiCommandIds.WorkspaceSaveWorkspace, UiCommandIds.WorkspaceSaveWorkspaceAs,
                 UiCommandIds.WorkspaceRenameWorkspace, ToolbarLayout.Separator,
-                UiCommandIds.WorkspaceCloseWorkspace, ToolbarLayout.Separator,
                 UiCommandIds.WorkspaceExit,
             ],
             [UiMenuId.Edit] =
@@ -597,16 +824,23 @@ internal static class UiCommandCatalog
             ],
             [UiMenuId.View] =
             [
-                UiCommandIds.ViewConnectionsPanel, UiCommandIds.ViewDirectoryTree, UiCommandIds.ViewTransferQueue,
-                UiCommandIds.ViewSessionLog, UiCommandIds.ViewHiddenFiles, ToolbarLayout.Separator,
-                UiCommandIds.ViewMoveConnectionsPanel, UiCommandIds.ViewTheme, ToolbarLayout.Separator,
+                UiCommandIds.ViewConnectionsPanel, UiCommandIds.ViewTransferQueue, UiCommandIds.ViewSessionLog,
+                UiCommandIds.ViewToolbar, UiCommandIds.ViewStatusBar, ToolbarLayout.Separator,
+                UiCommandIds.ViewDirectoryTree, UiCommandIds.ViewTreeInAllPanes, UiCommandIds.ViewHiddenFiles,
+                ToolbarLayout.Separator,
+                UiCommandIds.ViewTheme, UiCommandIds.ViewToolbarLabels, UiCommandIds.ViewLabelsUnderIcons,
+                ToolbarLayout.Separator,
+                UiCommandIds.ViewZoomIn, UiCommandIds.ViewZoomOut, UiCommandIds.ViewResetZoom, ToolbarLayout.Separator,
+                UiCommandIds.ViewFullScreen, UiCommandIds.ViewMoveConnectionsPanel, UiCommandIds.ViewResetPanelSizes,
+                ToolbarLayout.Separator,
                 UiCommandIds.ViewRefresh,
             ],
             [UiMenuId.Go] =
             [
                 UiCommandIds.GoBack, UiCommandIds.GoForward, UiCommandIds.GoUp, UiCommandIds.GoHome,
                 ToolbarLayout.Separator,
-                UiCommandIds.GoFocusAddress, UiCommandIds.GoNextPane, ToolbarLayout.Separator,
+                UiCommandIds.GoFocusAddress, UiCommandIds.GoNextPane, UiCommandIds.GoPreviousPane,
+                ToolbarLayout.Separator,
                 UiCommandIds.GoHistory,
             ],
             [UiMenuId.Connections] =
@@ -636,6 +870,20 @@ internal static class UiCommandCatalog
                 UiCommandIds.ToolsExportSettings, UiCommandIds.ToolsImportSettings, ToolbarLayout.Separator,
                 UiCommandIds.ToolsSettings,
             ],
+            // The panes and workspaces that are open, listed as the menu opens between the groups
+            // the shell marks (ShellWindowMenu): the panes after the arrangement, the workspaces
+            // after Next and Previous.
+            [UiMenuId.Window] =
+            [
+                UiCommandIds.WindowNewPane, UiCommandIds.WindowClosePane, UiCommandIds.WindowCloseOtherPanes,
+                ToolbarLayout.Separator,
+                UiCommandIds.WindowSwapPanes, UiCommandIds.WindowEqualPaneSizes, UiCommandIds.WindowMaximizePane,
+                UiCommandIds.WindowPaneLayout, ToolbarLayout.Separator,
+                UiCommandIds.WindowNextWorkspace, UiCommandIds.WindowPreviousWorkspace, ToolbarLayout.Separator,
+                UiCommandIds.WindowSaveAllWorkspaces, ToolbarLayout.Separator,
+                UiCommandIds.WorkspaceCloseWorkspace, UiCommandIds.WindowCloseOtherWorkspaces,
+                UiCommandIds.WindowCloseAllWorkspaces, UiCommandIds.WindowCloseAllWithoutSaving,
+            ],
             [UiMenuId.Help] =
             [
                 UiCommandIds.HelpDocumentation, UiCommandIds.HelpKeyboardShortcuts, UiCommandIds.HelpReportIssue,
@@ -643,6 +891,29 @@ internal static class UiCommandCatalog
                 UiCommandIds.HelpCheckForUpdates, ToolbarLayout.Separator,
                 UiCommandIds.HelpAboutStorageHub,
             ],
+        };
+
+    /// <summary>
+    /// The entries an entry opens to the side, for the few that are a choice of several rather
+    /// than one action: View > Theme's appearances and schemes.
+    /// </summary>
+    /// <remarks>
+    /// The entry itself is still a command, which a toolbar button or a key runs: Theme steps to
+    /// the next appearance, Color Scheme to the next scheme, Pane Layout to the next arrangement.
+    /// Color Scheme and Pane Layout list their choices as well, which the shell adds since they
+    /// are not commands.
+    /// </remarks>
+    internal static IReadOnlyDictionary<string, IReadOnlyList<string>> Submenus { get; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            [UiCommandIds.ViewTheme] =
+            [
+                UiCommandIds.ViewLightTheme, UiCommandIds.ViewDarkTheme, UiCommandIds.ViewSystemTheme,
+                ToolbarLayout.Separator,
+                UiCommandIds.ViewColorScheme,
+            ],
+            [UiCommandIds.ViewColorScheme] = [],
+            [UiCommandIds.WindowPaneLayout] = [],
         };
 
     /// <summary>The menus, in display order.</summary>
@@ -668,6 +939,7 @@ internal static class UiCommandCatalog
             UiMenuId.Transfer => shell.MenuTransfer,
             UiMenuId.Sync => shell.MenuSync,
             UiMenuId.Tools => shell.MenuTools,
+            UiMenuId.Window => shell.MenuWindow,
             UiMenuId.Help => shell.MenuHelp,
             _ => menu.ToString()
         };
@@ -759,7 +1031,36 @@ internal static class UiCommandCatalog
         UiCommandIds.ToolsDiagnostics or
         UiCommandIds.HelpKeyboardShortcuts or
         UiCommandIds.HelpDocumentation or
-        UiCommandIds.HelpReportIssue;
+        UiCommandIds.HelpReportIssue or
+        // The View and Window menus of 2.6.
+        UiCommandIds.ViewToolbar or
+        UiCommandIds.ViewStatusBar or
+        UiCommandIds.ViewTreeInAllPanes or
+        UiCommandIds.ViewToolbarLabels or
+        UiCommandIds.ViewLabelsUnderIcons or
+        UiCommandIds.ViewLightTheme or
+        UiCommandIds.ViewDarkTheme or
+        UiCommandIds.ViewSystemTheme or
+        UiCommandIds.ViewColorScheme or
+        UiCommandIds.ViewZoomIn or
+        UiCommandIds.ViewZoomOut or
+        UiCommandIds.ViewResetZoom or
+        UiCommandIds.ViewFullScreen or
+        UiCommandIds.ViewResetPanelSizes or
+        UiCommandIds.GoPreviousPane or
+        UiCommandIds.WindowNewPane or
+        UiCommandIds.WindowClosePane or
+        UiCommandIds.WindowCloseOtherPanes or
+        UiCommandIds.WindowSwapPanes or
+        UiCommandIds.WindowEqualPaneSizes or
+        UiCommandIds.WindowMaximizePane or
+        UiCommandIds.WindowPaneLayout or
+        UiCommandIds.WindowNextWorkspace or
+        UiCommandIds.WindowPreviousWorkspace or
+        UiCommandIds.WindowSaveAllWorkspaces or
+        UiCommandIds.WindowCloseOtherWorkspaces or
+        UiCommandIds.WindowCloseAllWorkspaces or
+        UiCommandIds.WindowCloseAllWithoutSaving;
 
     internal static bool IsPaneCommand(UiCommandDefinition command)
     {

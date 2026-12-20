@@ -48,7 +48,12 @@ public sealed class DesktopPreferenceSectionMapperTests
         // Which connection groups were closed, by this machine's group ids: window layout, like the
         // panel's width. How the groups open at startup is the choice, and that one travels.
         [nameof(DesktopUpdatePreferences.CollapsedConnectionGroups)] = "keyed by this machine's groups",
-        [nameof(DesktopUpdatePreferences.FavoritesCollapsed)] = "window layout"
+        [nameof(DesktopUpdatePreferences.FavoritesCollapsed)] = "window layout",
+
+        // View > Toolbar, Status Bar and Zoom: how this window was left, like the panel's width.
+        [nameof(DesktopUpdatePreferences.ToolbarVisible)] = "window layout",
+        [nameof(DesktopUpdatePreferences.StatusBarVisible)] = "window layout",
+        [nameof(DesktopUpdatePreferences.InterfaceZoomPercent)] = "window layout"
     };
 
     [Fact]

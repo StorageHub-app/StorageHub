@@ -1241,6 +1241,60 @@ internal sealed class WorkspaceModel : INotifyPropertyChanged, IAsyncDisposable
         Raise(nameof(Preset));
     }
 
+    /// <summary>Window > Close Other Panes: keeps one pane, closing the rest.</summary>
+    internal void CloseOtherPanes(BrowserPaneModel? keep)
+    {
+        if (keep is null || Panes.Count < 2) return;
+        var id = IdOf(keep);
+        if (id == Guid.Empty) return;
+        _layout = new WorkspaceLayoutModel(new WorkspacePaneLeaf(id));
+        keep.IsActive = true;
+        AdoptLayout();
+    }
+
+    /// <summary>Window > Swap Panes: the pane trades places with the one after it.</summary>
+    internal bool SwapWithNext(BrowserPaneModel? pane)
+    {
+        if (pane is null || Panes.Count < 2) return false;
+        var index = Panes.IndexOf(pane);
+        return index >= 0 && Rearrange(pane, Panes[(index + 1) % Panes.Count], edge: null);
+    }
+
+    /// <summary>
+    /// Window > Equal Pane Sizes: every divider back in the middle, as a new arrangement starts.
+    /// </summary>
+    internal void EqualizePaneSizes()
+    {
+        _layout = new WorkspaceLayoutModel(Equalized(_layout.Root));
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
+        Recheck();
+
+        static WorkspaceLayoutNode Equalized(WorkspaceLayoutNode node) => node is WorkspaceSplitNode split
+            ? split with { Ratio = .5, First = Equalized(split.First), Second = Equalized(split.Second) }
+            : node;
+    }
+
+    /// <summary>
+    /// The pane Window > Maximize Pane shows on its own, or null while every pane shows. Not saved,
+    /// and let go of when the arrangement changes, so a split or a closed pane is seen.
+    /// </summary>
+    internal BrowserPaneModel? MaximizedPane
+    {
+        get;
+        set
+        {
+            if (ReferenceEquals(field, value) || (value is not null && !Panes.Contains(value))) return;
+            field = value;
+            if (value is not null) value.IsActive = true;
+            LayoutChanged?.Invoke(this, EventArgs.Empty);
+            Raise(nameof(MaximizedPane));
+        }
+    }
+
+    /// <summary>The leaf id of a pane, or <see cref="Guid.Empty"/> for one that is not here.</summary>
+    internal Guid IdOf(BrowserPaneModel pane) =>
+        _byId.FirstOrDefault(pair => ReferenceEquals(pair.Value, pane)).Key;
+
     /// <summary>The pane view model for a leaf, for the view walking the same tree.</summary>
     internal BrowserPaneModel? PaneFor(Guid id) => _byId.GetValueOrDefault(id);
 
@@ -1325,6 +1379,7 @@ internal sealed class WorkspaceModel : INotifyPropertyChanged, IAsyncDisposable
         }
 
         if (!Panes.Any(static pane => pane.IsActive)) Panes[0].IsActive = true;
+        MaximizedPane = null;
 
         DescribePanes();
         LayoutChanged?.Invoke(this, EventArgs.Empty);

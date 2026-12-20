@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0}이(가) 대상에 이미 있습니다.",
   "transferConflictDetail": "해당 파일과, 이 전송에서 이미 있는 것으로 확인되는 다른 파일을 어떻게 처리할지 선택하십시오.",
   "transferConflictRemember": "항상 이렇게 처리 (설정, 전송 및 동기화)",
+  "discardOneWorkspacePrompt": "작업 영역 1개에 저장되지 않은 변경 내용이 있습니다. 모든 작업 영역을 닫고 변경 내용을 버리시겠습니까?",
+  "discardWorkspacesPromptFormat": "작업 영역 {0}개에 저장되지 않은 변경 내용이 있습니다. 모든 작업 영역을 닫고 변경 내용을 버리시겠습니까?",
   "culture": "ko-KR",
   "conflictSourceHeading": "원본 파일",
   "conflictTargetHeading": "대상 파일",

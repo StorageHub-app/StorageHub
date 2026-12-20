@@ -305,5 +305,14 @@
   "logsTitle": "Журнали",
   "logsFolderIsFormat": "Журнали розташовані в {0}",
   "linkNotOpenedTitle": "Відкрийте цю адресу в браузері",
+  "menuWindow": "Вікно",
+  "zoomNowFormat": "Масштаб: {0}%",
+  "colorSchemeNowFormat": "Колірна схема: {0}",
+  "paneLayoutNowFormat": "Розташування панелей: {0}",
+  "paneEntryFormat": "{0}. {1}",
+  "paneEmpty": "Нічого не відкрито",
+  "workspacesClosed": "Робочі простори закрито.",
+  "workspacesSaved": "Усі змінені робочі простори збережено.",
+  "nothingToSave": "Немає робочих просторів із незбереженими змінами.",
   "culture": "uk-UA"
 }

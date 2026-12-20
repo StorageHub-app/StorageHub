@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using StorageHub.Desktop.Localization;
+using StorageHub.Desktop.Themes;
 
 namespace StorageHub.Desktop.Views;
 
@@ -57,8 +58,114 @@ internal sealed class ShellViewToggles : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Whether the toolbar is shown, as View > Toolbar left it.</summary>
+    public bool ToolbarVisible
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            ToolbarCheck.IsChecked = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToolbarVisible)));
+        }
+    } = true;
+
+    /// <summary>Whether the status bar is shown, as View > Status Bar left it.</summary>
+    public bool StatusBarVisible
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            StatusBarCheck.IsChecked = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusBarVisible)));
+        }
+    } = true;
+
+    /// <summary>How large the window draws everything, in percent, as View > Zoom left it.</summary>
+    public int ZoomPercent
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ZoomPercent)));
+        }
+    } = 100;
+
+    /// <summary>
+    /// Whether the window fills the screen. Not saved: StorageHub opens framed, as a window
+    /// that started full screen with no frame to say so would be hard to get out of.
+    /// </summary>
+    public bool FullScreen
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            FullScreenCheck.IsChecked = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FullScreen)));
+        }
+    }
+
     /// <summary>The Appearance setting: light, dark, or following the system.</summary>
-    public DesktopAppearance Appearance { get; private set; } = DesktopAppearance.System;
+    public DesktopAppearance Appearance
+    {
+        get;
+        private set
+        {
+            field = value;
+            LightCheck.IsChecked = value == DesktopAppearance.Light;
+            DarkCheck.IsChecked = value == DesktopAppearance.Dark;
+            SystemCheck.IsChecked = value is not (DesktopAppearance.Light or DesktopAppearance.Dark);
+        }
+    } = DesktopAppearance.System;
+
+    /// <summary>The color scheme Settings chose, or null to follow the appearance with the house ones.</summary>
+    public string? ColorScheme
+    {
+        get;
+        private set
+        {
+            field = value;
+            TickTheScheme();
+        }
+    }
+
+    internal CommandCheck ToolbarCheck { get; } = new() { IsChecked = true };
+
+    internal CommandCheck StatusBarCheck { get; } = new() { IsChecked = true };
+
+    /// <summary>View > Directory Tree in All Panes' tick, on while every pane shows its tree.</summary>
+    internal CommandCheck TreeInAllPanesCheck { get; } = new();
+
+    internal CommandCheck FullScreenCheck { get; } = new();
+
+    /// <summary>View > Toolbar Labels' tick, on while the buttons show their names.</summary>
+    internal CommandCheck ToolbarLabelsCheck { get; } = new();
+
+    /// <summary>View > Labels Under Icons' tick.</summary>
+    internal CommandCheck LabelsUnderIconsCheck { get; } = new();
+
+    internal CommandCheck LightCheck { get; } = new();
+
+    internal CommandCheck DarkCheck { get; } = new();
+
+    internal CommandCheck SystemCheck { get; } = new() { IsChecked = true };
+
+    /// <summary>One tick per color scheme, for View > Theme > Color Scheme's list.</summary>
+    internal IReadOnlyDictionary<string, CommandCheck> SchemeChecks { get; } =
+        ColorSchemeCatalog.All.ToDictionary(static scheme => scheme.Id, static _ => new CommandCheck(), StringComparer.Ordinal);
+
+    /// <summary>
+    /// Puts a color scheme on screen with the appearance, as Settings' Apply does. Null in a
+    /// preview, whose colours the photographs depend on.
+    /// </summary>
+    internal Action<string?, DesktopAppearance>? ApplyScheme { get; set; }
 
     /// <summary>View > Directory Tree's tick, on while the active pane shows its tree.</summary>
     internal CommandCheck TreeCheck { get; } = new();
@@ -88,15 +195,117 @@ internal sealed class ShellViewToggles : INotifyPropertyChanged
         QueueCheck.IsChecked = QueueVisible;
         ShowHiddenFiles = saved.ShowHiddenFiles;
         HiddenCheck.IsChecked = ShowHiddenFiles;
+        ToolbarVisible = saved.ToolbarVisible;
+        StatusBarVisible = saved.StatusBarVisible;
+        ZoomPercent = DesktopUpdatePreferences.ValidZoom(saved.InterfaceZoomPercent);
         FollowSettings(saved);
     }
 
-    /// <summary>Takes the appearance Settings saved, which its Apply can have changed.</summary>
+    /// <summary>Takes the appearance and scheme Settings saved, which its Apply can have changed.</summary>
     internal void FollowSettings(DesktopUpdatePreferences saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
         Appearance = Enum.IsDefined(saved.Appearance) ? saved.Appearance : DesktopAppearance.System;
+        ColorScheme = ColorSchemeCatalog.Knows(saved.ColorScheme) ? saved.ColorScheme : null;
     }
+
+    /// <summary>View > Toolbar.</summary>
+    internal void ToggleToolbar()
+    {
+        var show = !ToolbarVisible;
+        ToolbarVisible = show;
+        Persist?.Invoke(current => current with { ToolbarVisible = show });
+    }
+
+    /// <summary>View > Status Bar.</summary>
+    internal void ToggleStatusBar()
+    {
+        var show = !StatusBarVisible;
+        StatusBarVisible = show;
+        Persist?.Invoke(current => current with { StatusBarVisible = show });
+    }
+
+    /// <summary>
+    /// View > Zoom In and Zoom Out: the next step up or down, and Reset Zoom with a step of 0.
+    /// </summary>
+    /// <returns>The zoom now, in percent.</returns>
+    internal int Zoom(int steps)
+    {
+        var levels = DesktopUpdatePreferences.ZoomSteps;
+        int next;
+        if (steps == 0)
+        {
+            next = 100;
+        }
+        else if (steps > 0)
+        {
+            next = levels.FirstOrDefault(level => level > ZoomPercent, levels[^1]);
+        }
+        else
+        {
+            next = levels.LastOrDefault(level => level < ZoomPercent, levels[0]);
+        }
+
+        if (next != ZoomPercent)
+        {
+            ZoomPercent = next;
+            Persist?.Invoke(current => current with { InterfaceZoomPercent = next });
+        }
+
+        return next;
+    }
+
+    /// <summary>View > Full Screen.</summary>
+    internal void ToggleFullScreen() => FullScreen = !FullScreen;
+
+    /// <summary>Raised by View > Reset Panel Sizes, for the window, which owns the splitters.</summary>
+    internal event EventHandler? PanelSizesReset;
+
+    internal void ResetPanelSizes() => PanelSizesReset?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>View > Theme > Light, Dark and System: saved and put on screen, as Settings does.</summary>
+    internal void SetAppearance(DesktopAppearance appearance)
+    {
+        Appearance = appearance;
+        Persist?.Invoke(current => current with { Appearance = appearance });
+        ApplyAppearance?.Invoke(appearance);
+        TickTheScheme();
+    }
+
+    /// <summary>
+    /// View > Theme > Color Scheme: one scheme, saved and put on screen, as Settings' list does.
+    /// </summary>
+    internal void SetColorScheme(string id)
+    {
+        if (!ColorSchemeCatalog.Knows(id)) return;
+        ColorScheme = id;
+        Persist?.Invoke(current => current with { ColorScheme = id });
+        ApplyScheme?.Invoke(id, Appearance);
+    }
+
+    /// <summary>The scheme after the one showing, round to the first, for Color Scheme's key.</summary>
+    internal string NextColorScheme()
+    {
+        var all = ColorSchemeCatalog.All;
+        var showing = Array.FindIndex([.. all], scheme => SchemeIsShowing(scheme.Id));
+        var next = all[(showing + 1) % all.Count].Id;
+        SetColorScheme(next);
+        return next;
+    }
+
+    private void TickTheScheme()
+    {
+        foreach (var (id, check) in SchemeChecks) check.IsChecked = SchemeIsShowing(id);
+    }
+
+    /// <summary>
+    /// Whether a scheme is the one on screen: the chosen one, or with none chosen the house
+    /// scheme the appearance picks. The system's half is taken as dark, which is how the shell
+    /// opens until it has asked.
+    /// </summary>
+    private bool SchemeIsShowing(string id) => ColorScheme is { } chosen
+        ? string.Equals(chosen, id, StringComparison.Ordinal)
+        : id == (Appearance == DesktopAppearance.Light ? ColorSchemeCatalog.DefaultLightId : ColorSchemeCatalog.DefaultDarkId);
 
     /// <summary>The queue whose Logs tab View > Session Log opens, watched for the tick.</summary>
     internal void Watch(TransferQueueModel queue)
@@ -166,9 +375,7 @@ internal sealed class ShellViewToggles : INotifyPropertyChanged
             DesktopAppearance.Dark => DesktopAppearance.System,
             _ => DesktopAppearance.Light
         };
-        Appearance = next;
-        Persist?.Invoke(current => current with { Appearance = next });
-        ApplyAppearance?.Invoke(next);
+        SetAppearance(next);
         return next;
     }
 
@@ -236,6 +443,35 @@ internal static class ShellViewCommands
         router.Handle(UiCommandIds.ViewTheme, () =>
             model.Say(Ui.Format(Ui.Shell.ThemeNowFormat, ShellViewToggles.NameOf(toggles.CycleAppearance()))));
 
+        // The rest of View: the bars, every pane's tree, the toolbar's labels, the appearance and
+        // the scheme, the zoom, full screen and the panels' sizes.
+        router.Handle(UiCommandIds.ViewToolbar, toggles.ToggleToolbar);
+        router.Handle(UiCommandIds.ViewStatusBar, toggles.ToggleStatusBar);
+        router.Handle(UiCommandIds.ViewTreeInAllPanes, () =>
+        {
+            if (model.ActiveWorkspace() is not { } workspace) return;
+            var show = !EveryPaneShowsItsTree(workspace);
+            foreach (var pane in workspace.Panes) pane.ShowTree = show;
+        });
+        router.When(UiCommandIds.ViewTreeInAllPanes, () => model.ActiveWorkspace() is not null);
+        router.Handle(UiCommandIds.ViewToolbarLabels, () => model.SetToolbarLabels(model.ToolbarShowsLabels
+            ? ToolbarLabelStyle.IconsOnly
+            : ToolbarLabelStyle.IconsAndText));
+        router.Handle(UiCommandIds.ViewLabelsUnderIcons, () => model.SetToolbarLabels(model.ToolbarLabelsUnderIcons
+            ? ToolbarLabelStyle.IconsAndText
+            : ToolbarLabelStyle.TextUnderIcon));
+        Appearance(UiCommandIds.ViewLightTheme, DesktopAppearance.Light);
+        Appearance(UiCommandIds.ViewDarkTheme, DesktopAppearance.Dark);
+        Appearance(UiCommandIds.ViewSystemTheme, DesktopAppearance.System);
+        router.Handle(UiCommandIds.ViewColorScheme, () => model.Say(Ui.Format(
+            Ui.Shell.ColorSchemeNowFormat, SchemeName(toggles.NextColorScheme()))));
+        Zoom(UiCommandIds.ViewZoomIn, 1);
+        Zoom(UiCommandIds.ViewZoomOut, -1);
+        Zoom(UiCommandIds.ViewResetZoom, 0);
+        router.Handle(UiCommandIds.ViewFullScreen, toggles.ToggleFullScreen);
+        router.Handle(UiCommandIds.ViewResetPanelSizes, toggles.ResetPanelSizes);
+        ListColorSchemes(model, toggles);
+
         // Go, on the active pane, as Back and Up are.
         Pane(UiCommandIds.GoHome, static pane => pane.CanGoHome, static pane => _ = pane.GoHomeAsync());
         Pane(UiCommandIds.GoHistory, static pane => pane.IsListing, static pane => pane.ShowHistory());
@@ -264,6 +500,15 @@ internal static class ShellViewCommands
 
         FollowThePanes(model, toggles);
 
+        void Appearance(string id, DesktopAppearance appearance) => router.Handle(id, () =>
+        {
+            toggles.SetAppearance(appearance);
+            model.Say(Ui.Format(Ui.Shell.ThemeNowFormat, ShellViewToggles.NameOf(appearance)));
+        });
+
+        void Zoom(string id, int steps) => router.Handle(id, () =>
+            model.Say(Ui.Format(Ui.Shell.ZoomNowFormat, toggles.Zoom(steps))));
+
         void Pane(string id, Func<BrowserPaneModel, bool> can, Action<BrowserPaneModel> run)
         {
             router.Handle(id, () =>
@@ -273,6 +518,43 @@ internal static class ShellViewCommands
             router.When(id, () => model.ActivePane() is { } pane && can(pane));
         }
     }
+
+    /// <summary>
+    /// Fills View > Theme > Color Scheme with every scheme, as Settings lists them, the one
+    /// showing ticked.
+    /// </summary>
+    private static void ListColorSchemes(ShellPreviewModel model, ShellViewToggles toggles)
+    {
+        var view = model.Menus.FirstOrDefault(static section => section.Menu == UiMenuId.View);
+        var theme = view?.Items.FirstOrDefault(static entry => entry.Id == UiCommandIds.ViewTheme);
+        var schemes = theme?.Children?.FirstOrDefault(static entry => entry.Id == UiCommandIds.ViewColorScheme)?.Children;
+        if (schemes is null) return;
+
+        schemes.Clear();
+        foreach (var scheme in ColorSchemeCatalog.All)
+        {
+            var id = scheme.Id;
+            schemes.Add(ShellWindowCommands.Choice(
+                $"view.scheme.{id}",
+                scheme.Name,
+                scheme.IsDark ? Lucide.Avalonia.LucideIconKind.MoonStar : Lucide.Avalonia.LucideIconKind.SunMedium,
+                chosen: false,
+                () =>
+                {
+                    toggles.SetColorScheme(id);
+                    model.Say(Ui.Format(Ui.Shell.ColorSchemeNowFormat, scheme.Name));
+                }) with { Check = toggles.SchemeChecks[id] });
+        }
+    }
+
+    /// <summary>Whether every pane of a workspace that lists a folder shows its tree.</summary>
+    internal static bool EveryPaneShowsItsTree(WorkspaceModel workspace) =>
+        workspace.Panes.Any(static pane => pane.IsListing) &&
+        workspace.Panes.Where(static pane => pane.IsListing).All(static pane => pane.ShowTree);
+
+    /// <summary>A color scheme's name, for the status bar.</summary>
+    internal static string SchemeName(string id) =>
+        ColorSchemeCatalog.All.FirstOrDefault(scheme => scheme.Id == id)?.Name ?? id;
 
     /// <summary>
     /// The connection Test Connection would test: the one selected in the connections panel, as
@@ -310,6 +592,7 @@ internal static class ShellViewCommands
         void Refresh()
         {
             toggles.TreeCheck.IsChecked = model.ActivePane() is { IsListing: true, ShowTree: true };
+            toggles.TreeInAllPanesCheck.IsChecked = model.ActiveWorkspace() is { } shown && EveryPaneShowsItsTree(shown);
             model.Router.Reconsider();
         }
 

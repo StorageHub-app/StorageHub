@@ -95,6 +95,8 @@
   "transferConflictPromptFormat": "{0} existe déjà à la destination.",
   "transferConflictDetail": "Choisissez ce qu'il advient de ce fichier, ainsi que de tout autre fichier que ce transfert trouve déjà en place.",
   "transferConflictRemember": "Toujours faire ceci (Paramètres, Transferts et synchronisation)",
+  "discardOneWorkspacePrompt": "Un espace de travail comporte des modifications non enregistrées. Fermer tous les espaces de travail et les perdre ?",
+  "discardWorkspacesPromptFormat": "{0} espaces de travail comportent des modifications non enregistrées. Fermer tous les espaces de travail et les perdre ?",
   "culture": "fr-FR",
   "conflictSourceHeading": "Fichier source",
   "conflictTargetHeading": "Fichier cible",

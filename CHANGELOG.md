@@ -18,6 +18,20 @@ chosen is written down in [Versioning and merges](docs/versioning.md).
 
 ## Unreleased
 
+**A fuller View menu, and a new Window menu.** View now turns the toolbar and the status bar on and
+off, shows the folder tree in every pane at once, puts the toolbar's labels beside or under its
+icons, and has a Theme submenu: Light, Dark or System, and every color scheme, applied at once. Zoom
+In, Zoom Out and Reset Zoom (Ctrl+=, Ctrl+-, Ctrl+0) draw the whole window larger or smaller and are
+remembered; Full Screen is F11; Reset Panel Sizes puts the connections panel and the transfer queue
+back to their usual sizes. The new Window menu, between Tools and Help, holds the panes and the
+workspaces: New Pane, Close Pane (Ctrl+Shift+W), Close Other Panes, Swap Panes, Equal Pane Sizes,
+Maximize Pane, a Pane Layout submenu of the six arrangements, the open panes and the open tabs to
+jump to, Next and Previous Workspace (Ctrl+Tab, Ctrl+Shift+Tab), Save All Workspaces, and Close
+Workspace, Close Other Workspaces, Close All Workspaces and Close All Without Saving. Closing several
+asks about each changed workspace before any closes, and Cancel keeps them all; without saving asks
+once. Closing a workspace never stops its transfers. Go has Previous Pane (Shift+F6) beside Next
+Pane. Every new entry can be rebound in Settings and put on the toolbar.
+
 **A paste, copy or drop is one job in the queue.** Everything it brought, folders and loose files
 together, is now a single row on every tab: "Copying maps, sounds +2 more", one bar for the whole,
 how many connections it holds, and its files counted by state ("16 running · 8,000 queued · 3

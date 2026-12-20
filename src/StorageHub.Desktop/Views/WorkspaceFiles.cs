@@ -278,6 +278,27 @@ internal sealed class WorkspaceFiles
         };
     }
 
+    /// <summary>
+    /// Asks once before closing every workspace without saving, saying how many would lose their
+    /// changes; true at once when none would.
+    /// </summary>
+    internal async Task<bool> ConfirmDiscardAllAsync(int unsaved, string caption)
+    {
+        if (unsaved <= 0) return true;
+
+        var choice = await _dialogs.ConfirmAsync(new DialogRequest
+        {
+            Title = caption,
+            Message = unsaved == 1
+                ? Ui.Dialogs.DiscardOneWorkspacePrompt
+                : Ui.Format(Ui.Dialogs.DiscardWorkspacesPromptFormat, unsaved),
+            Severity = DialogSeverity.Warning,
+            Buttons = DialogButtons.YesNo,
+            Default = DialogChoice.No
+        }).ConfigureAwait(true);
+        return choice == DialogChoice.Yes;
+    }
+
     /// <summary>Asks about every changed workspace before the shell exits; false when one said Cancel.</summary>
     internal async Task<bool> ConfirmExitAsync()
     {

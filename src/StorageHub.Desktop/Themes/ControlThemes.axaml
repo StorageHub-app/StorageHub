@@ -554,18 +554,22 @@
     in a column that exists only while something is ticked, so the whole menu widened and every
     entry moved sideways each time the panel was shown or hidden. The icon's slot clips what it
     holds, which is let go here so the frame can draw outside it. "framed-check" is the same entry
-    in the toolbar chevron's menu, which is a flyout rather than part of the menu bar.
+    in the toolbar chevron's menu, which is a flyout rather than part of the menu bar. A choice of
+    several (a theme, a scheme, a pane) is ticked the same way, without a dot.
   -->
   <Style Selector="Menu MenuItem:toggle /template/ ContentControl#PART_ToggleIconPresenter,
-                   MenuItem.framed-check:toggle /template/ ContentControl#PART_ToggleIconPresenter">
+                   MenuItem.framed-check:toggle /template/ ContentControl#PART_ToggleIconPresenter,
+                   Menu MenuItem:radio /template/ ContentControl#PART_ToggleIconPresenter">
     <Setter Property="IsVisible" Value="False"/>
   </Style>
   <Style Selector="Menu MenuItem:toggle /template/ ContentControl#PART_IconPresenter,
-                   MenuItem.framed-check:toggle /template/ ContentControl#PART_IconPresenter">
+                   MenuItem.framed-check:toggle /template/ ContentControl#PART_IconPresenter,
+                   Menu MenuItem:radio /template/ ContentControl#PART_IconPresenter">
     <Setter Property="ClipToBounds" Value="False"/>
   </Style>
   <Style Selector="Menu MenuItem:toggle /template/ ContentControl#PART_IconPresenter /template/ Viewbox,
-                   MenuItem.framed-check:toggle /template/ ContentControl#PART_IconPresenter /template/ Viewbox">
+                   MenuItem.framed-check:toggle /template/ ContentControl#PART_IconPresenter /template/ Viewbox,
+                   Menu MenuItem:radio /template/ ContentControl#PART_IconPresenter /template/ Viewbox">
     <Setter Property="ClipToBounds" Value="False"/>
   </Style>
   <Style Selector="Border.menu-check">
