@@ -31,9 +31,9 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[4.0.1, )",
-        "resolved": "4.0.1",
-        "contentHash": "8CoAaZkniVekR1ycJyxn+hOz+6ZQCDPcoIsIs6ujd4WyFcBMlxGNU15Qb8Uxd4iO4UmOuETb0M6vzBbwX/mfLA=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "Apache.Arrow": {
         "type": "Transitive",
@@ -309,8 +309,8 @@
         "dependencies": {
           "CodeLogic": "[5.0.37, )",
           "Cronos": "[0.13.0, )",
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Security": "[2.5.1, )"
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Security": "[2.6.0, )"
         }
       },
       "storagehub.contracts": {
@@ -319,7 +319,7 @@
       "storagehub.domain": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.5.1, )"
+          "StorageHub.Contracts": "[2.6.0, )"
         }
       },
       "storagehub.security": {
@@ -328,8 +328,8 @@
       "storagehub.storage": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.5.1, )",
-          "StorageHub.Domain": "[2.5.1, )"
+          "StorageHub.Contracts": "[2.6.0, )",
+          "StorageHub.Domain": "[2.6.0, )"
         }
       },
       "storagehub.storage.codelogic": {
@@ -338,26 +338,26 @@
           "CodeLogic": "[5.0.37, )",
           "CodeLogic.Storage": "[5.0.147, )",
           "SSH.NET": "[2026.0.1, )",
-          "StorageHub.Application": "[2.5.1, )",
-          "StorageHub.Contracts": "[2.5.1, )",
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Security": "[2.5.1, )",
-          "StorageHub.Storage": "[2.5.1, )"
+          "StorageHub.Application": "[2.6.0, )",
+          "StorageHub.Contracts": "[2.6.0, )",
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Security": "[2.6.0, )",
+          "StorageHub.Storage": "[2.6.0, )"
         }
       },
       "storagehub.sync": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Storage": "[2.5.1, )",
-          "StorageHub.Transfers": "[2.5.1, )"
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Storage": "[2.6.0, )",
+          "StorageHub.Transfers": "[2.6.0, )"
         }
       },
       "storagehub.transfers": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Storage": "[2.5.1, )"
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Storage": "[2.6.0, )"
         }
       },
       "CodeLogic": {

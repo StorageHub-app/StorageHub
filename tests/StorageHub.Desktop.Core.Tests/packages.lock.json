@@ -25,9 +25,9 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[4.0.1, )",
-        "resolved": "4.0.1",
-        "contentHash": "8CoAaZkniVekR1ycJyxn+hOz+6ZQCDPcoIsIs6ujd4WyFcBMlxGNU15Qb8Uxd4iO4UmOuETb0M6vzBbwX/mfLA=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "Avalonia.BuildServices": {
         "type": "Transitive",
@@ -154,15 +154,15 @@
         "type": "Project",
         "dependencies": {
           "Cronos": "[0.13.0, )",
-          "StorageHub.Application": "[2.5.1, )",
-          "StorageHub.Contracts": "[2.5.1, )",
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Infrastructure": "[2.5.1, )",
-          "StorageHub.Ipc": "[2.5.1, )",
-          "StorageHub.Security": "[2.5.1, )",
-          "StorageHub.Storage": "[2.5.1, )",
-          "StorageHub.Sync": "[2.5.1, )",
-          "StorageHub.Transfers": "[2.5.1, )",
+          "StorageHub.Application": "[2.6.0, )",
+          "StorageHub.Contracts": "[2.6.0, )",
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Infrastructure": "[2.6.0, )",
+          "StorageHub.Ipc": "[2.6.0, )",
+          "StorageHub.Security": "[2.6.0, )",
+          "StorageHub.Storage": "[2.6.0, )",
+          "StorageHub.Sync": "[2.6.0, )",
+          "StorageHub.Transfers": "[2.6.0, )",
           "System.ServiceProcess.ServiceController": "[11.0.1, )"
         }
       },
@@ -171,8 +171,8 @@
         "dependencies": {
           "CodeLogic": "[5.0.37, )",
           "Cronos": "[0.13.0, )",
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Security": "[2.5.1, )"
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Security": "[2.6.0, )"
         }
       },
       "storagehub.contracts": {
@@ -184,11 +184,11 @@
           "Avalonia": "[12.2.2, )",
           "CodeLogic": "[5.0.37, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
-          "StorageHub.Agent": "[2.5.1, )",
-          "StorageHub.Contracts": "[2.5.1, )",
-          "StorageHub.Diagnostics": "[2.5.1, )",
-          "StorageHub.Ipc": "[2.5.1, )",
-          "StorageHub.Security": "[2.5.1, )"
+          "StorageHub.Agent": "[2.6.0, )",
+          "StorageHub.Contracts": "[2.6.0, )",
+          "StorageHub.Diagnostics": "[2.6.0, )",
+          "StorageHub.Ipc": "[2.6.0, )",
+          "StorageHub.Security": "[2.6.0, )"
         }
       },
       "storagehub.diagnostics": {
@@ -197,20 +197,20 @@
       "storagehub.domain": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.5.1, )"
+          "StorageHub.Contracts": "[2.6.0, )"
         }
       },
       "storagehub.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Security": "[2.5.1, )"
+          "StorageHub.Security": "[2.6.0, )"
         }
       },
       "storagehub.ipc": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.5.1, )",
-          "StorageHub.Infrastructure": "[2.5.1, )"
+          "StorageHub.Contracts": "[2.6.0, )",
+          "StorageHub.Infrastructure": "[2.6.0, )"
         }
       },
       "storagehub.security": {
@@ -219,16 +219,16 @@
       "storagehub.storage": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Contracts": "[2.5.1, )",
-          "StorageHub.Domain": "[2.5.1, )"
+          "StorageHub.Contracts": "[2.6.0, )",
+          "StorageHub.Domain": "[2.6.0, )"
         }
       },
       "storagehub.sync": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Storage": "[2.5.1, )",
-          "StorageHub.Transfers": "[2.5.1, )"
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Storage": "[2.6.0, )",
+          "StorageHub.Transfers": "[2.6.0, )"
         }
       },
       "storagehub.testing": {
@@ -240,8 +240,8 @@
       "storagehub.transfers": {
         "type": "Project",
         "dependencies": {
-          "StorageHub.Domain": "[2.5.1, )",
-          "StorageHub.Storage": "[2.5.1, )"
+          "StorageHub.Domain": "[2.6.0, )",
+          "StorageHub.Storage": "[2.6.0, )"
         }
       },
       "Avalonia": {
